@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Track outreach · Founder outreach{% endblock %}
+{% block main %}
+<div class="page-head">
+  <h1>Track outreach</h1>
+  <p class="lede">Who you contacted and what happened next. Replies are not read from your inbox, so update the stage yourself.</p>
+</div>
+<ul class="counts" aria-label="Counts by stage">
+  {% for (s, n) in counts %}<li><span class="n">{{ n }}</span> {{ s }}</li>{% endfor %}
+</ul>
+{% if rows.is_empty() %}
+<p class="empty">Nothing tracked yet. Drafting an email adds the founder here as Drafted.</p>
+{% else %}
+<div class="table-wrap">
+<table class="track">
+  <thead><tr><th scope="col">Founder</th><th scope="col">Stage</th><th scope="col">Follow up on</th><th scope="col">Note</th><th scope="col">Last change</th><th scope="col"><span class="sr-only">Save</span></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    {% let saved = false %}
+    {% include "track_row_inner.html" %}
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p><a class="btn" href="/track.csv" download>Export CSV</a></p>
+{% endif %}
+{% endblock %}

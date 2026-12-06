@@ -1,0 +1,327 @@
+//! The user's own data in SQLite: profile, facts, preferences, drafts and outreach.
+
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+
+pub struct Store {
+    conn: Connection,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Profile {
+    pub name: String,
+    pub email: String,
+    pub headline: String,
+    pub ask: String,
+    pub hometown: String,
+    pub time_on: String,
+    pub other: String,
+    pub sectors: String,
+    pub stages: String,
+    pub cities: String,
+    pub remote: bool,
+    pub cv_chars: i64,
+}
+
+#[derive(Debug, Clone)]
+pub struct UserFact {
+    pub id: i64,
+    pub fact_type: String,
+    pub value: String,
+    pub source: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Claim {
+    pub text: String,
+    pub supported: bool,
+    /// Which stored facts the sentence rests on (human-readable).
+    pub basis: Vec<String>,
+    /// Words in the sentence that no stored fact supports.
+    pub unsupported: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Draft {
+    pub founder_id: String,
+    pub subject: String,
+    pub body: String,
+    pub claims: Vec<Claim>,
+    pub mode: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct Outreach {
+    pub founder_id: String,
+    pub stage: String,
+    pub note: String,
+    pub follow_up: String,
+    pub updated_at: String,
+}
+
+pub const STAGES: &[&str] = &["Drafted", "Sent", "Replied", "Call booked", "Closed"];
+
+fn now() -> String {
+    // UTC timestamp without pulling in a date crate.
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let days = secs / 86_400;
+    let (y, m, d) = civil_from_days(days as i64);
+    let rem = secs % 86_400;
+    format!("{y:04}-{m:02}-{d:02} {:02}:{:02} UTC", rem / 3600, (rem % 3600) / 60)
+}
+
+/// Howard Hinnant's days-to-civil algorithm.
+fn civil_from_days(z: i64) -> (i64, u32, u32) {
+    let z = z + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    (if m <= 2 { y + 1 } else { y }, m, d)
+}
+
+impl Store {
+    pub fn open(path: &str) -> anyhow::Result<Store> {
+        let conn = Connection::open(path)?;
+        conn.execute_batch(
+            "PRAGMA journal_mode=WAL;
+             CREATE TABLE IF NOT EXISTS profile (
+               id INTEGER PRIMARY KEY CHECK (id = 1),
+               name TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '',
+               headline TEXT NOT NULL DEFAULT '', ask TEXT NOT NULL DEFAULT '',
+               hometown TEXT NOT NULL DEFAULT '', time_on TEXT NOT NULL DEFAULT '',
+               other TEXT NOT NULL DEFAULT '', sectors TEXT NOT NULL DEFAULT '',
+               stages TEXT NOT NULL DEFAULT '', cities TEXT NOT NULL DEFAULT '',
+               remote INTEGER NOT NULL DEFAULT 0, cv_text TEXT NOT NULL DEFAULT '');
+             INSERT OR IGNORE INTO profile (id) VALUES (1);
+             CREATE TABLE IF NOT EXISTS user_facts (
+               id INTEGER PRIMARY KEY, fact_type TEXT NOT NULL, value TEXT NOT NULL,
+               source TEXT NOT NULL, UNIQUE (fact_type, value));
+             CREATE TABLE IF NOT EXISTS drafts (
+               founder_id TEXT PRIMARY KEY, subject TEXT NOT NULL, body TEXT NOT NULL,
+               claims TEXT NOT NULL, mode TEXT NOT NULL, updated_at TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS outreach (
+               founder_id TEXT PRIMARY KEY, stage TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+               follow_up TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS events (
+               id INTEGER PRIMARY KEY, founder_id TEXT NOT NULL, what TEXT NOT NULL, at TEXT NOT NULL);",
+        )?;
+        Ok(Store { conn })
+    }
+
+    pub fn profile(&self) -> Profile {
+        self.conn
+            .query_row(
+                "SELECT name,email,headline,ask,hometown,time_on,other,sectors,stages,cities,remote,length(cv_text) FROM profile WHERE id=1",
+                [],
+                |r| {
+                    Ok(Profile {
+                        name: r.get(0)?,
+                        email: r.get(1)?,
+                        headline: r.get(2)?,
+                        ask: r.get(3)?,
+                        hometown: r.get(4)?,
+                        time_on: r.get(5)?,
+                        other: r.get(6)?,
+                        sectors: r.get(7)?,
+                        stages: r.get(8)?,
+                        cities: r.get(9)?,
+                        remote: r.get::<_, i64>(10)? != 0,
+                        cv_chars: r.get(11)?,
+                    })
+                },
+            )
+            .unwrap_or_default()
+    }
+
+    pub fn save_profile(&self, p: &Profile) -> anyhow::Result<()> {
+        self.conn.execute(
+            "UPDATE profile SET name=?1,email=?2,headline=?3,ask=?4,hometown=?5,time_on=?6,other=?7,sectors=?8,stages=?9,cities=?10,remote=?11 WHERE id=1",
+            params![p.name, p.email, p.headline, p.ask, p.hometown, p.time_on, p.other, p.sectors, p.stages, p.cities, p.remote as i64],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_cv_text(&self, text: &str) -> anyhow::Result<()> {
+        self.conn.execute("UPDATE profile SET cv_text=?1 WHERE id=1", params![text])?;
+        Ok(())
+    }
+
+    pub fn set_name_if_empty(&self, name: &str, email: &str) -> anyhow::Result<()> {
+        self.conn.execute(
+            "UPDATE profile SET name = CASE WHEN name='' THEN ?1 ELSE name END,
+                                email = CASE WHEN email='' THEN ?2 ELSE email END WHERE id=1",
+            params![name, email],
+        )?;
+        Ok(())
+    }
+
+    pub fn facts(&self) -> Vec<UserFact> {
+        let mut st = self
+            .conn
+            .prepare("SELECT id,fact_type,value,source FROM user_facts ORDER BY fact_type, id")
+            .unwrap();
+        st.query_map([], |r| {
+            Ok(UserFact { id: r.get(0)?, fact_type: r.get(1)?, value: r.get(2)?, source: r.get(3)? })
+        })
+        .unwrap()
+        .filter_map(Result::ok)
+        .collect()
+    }
+
+    pub fn add_fact(&self, fact_type: &str, value: &str, source: &str) -> anyhow::Result<()> {
+        let value = value.trim();
+        if value.is_empty() || value.len() > 120 {
+            return Ok(());
+        }
+        self.conn.execute(
+            "INSERT OR IGNORE INTO user_facts (fact_type,value,source) VALUES (?1,?2,?3)",
+            params![fact_type, value, source],
+        )?;
+        Ok(())
+    }
+
+    pub fn delete_fact(&self, id: i64) -> anyhow::Result<()> {
+        self.conn.execute("DELETE FROM user_facts WHERE id=?1", params![id])?;
+        Ok(())
+    }
+
+    pub fn clear_facts_from(&self, source: &str) -> anyhow::Result<()> {
+        self.conn.execute("DELETE FROM user_facts WHERE source=?1", params![source])?;
+        Ok(())
+    }
+
+    pub fn delete_all(&self) -> anyhow::Result<()> {
+        self.conn.execute_batch(
+            "DELETE FROM user_facts; DELETE FROM drafts; DELETE FROM outreach; DELETE FROM events;
+             UPDATE profile SET name='',email='',headline='',ask='',hometown='',time_on='',other='',
+               sectors='',stages='',cities='',remote=0,cv_text='' WHERE id=1;",
+        )?;
+        Ok(())
+    }
+
+    pub fn draft(&self, founder_id: &str) -> Option<Draft> {
+        self.conn
+            .query_row(
+                "SELECT founder_id,subject,body,claims,mode,updated_at FROM drafts WHERE founder_id=?1",
+                params![founder_id],
+                row_to_draft,
+            )
+            .optional()
+            .ok()
+            .flatten()
+    }
+
+    pub fn drafts(&self) -> Vec<Draft> {
+        let mut st = self
+            .conn
+            .prepare("SELECT founder_id,subject,body,claims,mode,updated_at FROM drafts ORDER BY updated_at DESC")
+            .unwrap();
+        st.query_map([], row_to_draft).unwrap().filter_map(Result::ok).collect()
+    }
+
+    pub fn save_draft(&self, d: &Draft) -> anyhow::Result<()> {
+        self.conn.execute(
+            "INSERT INTO drafts (founder_id,subject,body,claims,mode,updated_at) VALUES (?1,?2,?3,?4,?5,?6)
+             ON CONFLICT(founder_id) DO UPDATE SET subject=?2,body=?3,claims=?4,mode=?5,updated_at=?6",
+            params![d.founder_id, d.subject, d.body, serde_json::to_string(&d.claims)?, d.mode, now()],
+        )?;
+        if self.outreach(&d.founder_id).is_none() {
+            self.set_stage(&d.founder_id, "Drafted")?;
+        }
+        Ok(())
+    }
+
+    pub fn outreach(&self, founder_id: &str) -> Option<Outreach> {
+        self.conn
+            .query_row(
+                "SELECT founder_id,stage,note,follow_up,updated_at FROM outreach WHERE founder_id=?1",
+                params![founder_id],
+                row_to_outreach,
+            )
+            .optional()
+            .ok()
+            .flatten()
+    }
+
+    pub fn outreach_all(&self) -> Vec<Outreach> {
+        let mut st = self
+            .conn
+            .prepare("SELECT founder_id,stage,note,follow_up,updated_at FROM outreach ORDER BY updated_at DESC")
+            .unwrap();
+        st.query_map([], row_to_outreach).unwrap().filter_map(Result::ok).collect()
+    }
+
+    pub fn set_stage(&self, founder_id: &str, stage: &str) -> anyhow::Result<()> {
+        let t = now();
+        self.conn.execute(
+            "INSERT INTO outreach (founder_id,stage,updated_at) VALUES (?1,?2,?3)
+             ON CONFLICT(founder_id) DO UPDATE SET stage=?2, updated_at=?3",
+            params![founder_id, stage, t],
+        )?;
+        self.log(founder_id, &format!("Stage: {stage}"))
+    }
+
+    pub fn update_outreach(&self, founder_id: &str, stage: &str, note: &str, follow_up: &str) -> anyhow::Result<()> {
+        let before = self.outreach(founder_id);
+        let t = now();
+        self.conn.execute(
+            "INSERT INTO outreach (founder_id,stage,note,follow_up,updated_at) VALUES (?1,?2,?3,?4,?5)
+             ON CONFLICT(founder_id) DO UPDATE SET stage=?2, note=?3, follow_up=?4, updated_at=?5",
+            params![founder_id, stage, note, follow_up, t],
+        )?;
+        if before.map(|b| b.stage != stage).unwrap_or(true) {
+            self.log(founder_id, &format!("Stage: {stage}"))?;
+        }
+        Ok(())
+    }
+
+    pub fn log(&self, founder_id: &str, what: &str) -> anyhow::Result<()> {
+        self.conn.execute(
+            "INSERT INTO events (founder_id,what,at) VALUES (?1,?2,?3)",
+            params![founder_id, what, now()],
+        )?;
+        Ok(())
+    }
+
+    pub fn events(&self, founder_id: &str) -> Vec<(String, String)> {
+        let mut st = self
+            .conn
+            .prepare("SELECT what, at FROM events WHERE founder_id=?1 ORDER BY id DESC LIMIT 20")
+            .unwrap();
+        st.query_map(params![founder_id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+            .filter_map(Result::ok)
+            .collect()
+    }
+}
+
+fn row_to_draft(r: &rusqlite::Row) -> rusqlite::Result<Draft> {
+    let claims: String = r.get(3)?;
+    Ok(Draft {
+        founder_id: r.get(0)?,
+        subject: r.get(1)?,
+        body: r.get(2)?,
+        claims: serde_json::from_str(&claims).unwrap_or_default(),
+        mode: r.get(4)?,
+        updated_at: r.get(5)?,
+    })
+}
+
+fn row_to_outreach(r: &rusqlite::Row) -> rusqlite::Result<Outreach> {
+    Ok(Outreach {
+        founder_id: r.get(0)?,
+        stage: r.get(1)?,
+        note: r.get(2)?,
+        follow_up: r.get(3)?,
+        updated_at: r.get(4)?,
+    })
+}

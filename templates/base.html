@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Founder outreach{% endblock %}</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/htmx.min.js" defer></script>
+</head>
+<body>
+<header class="appbar">
+  <a class="brand" href="/background">Founder outreach</a>
+  <nav class="steps" aria-label="Steps">
+    <a href="/background" {% if nav.active == "background" %}aria-current="page"{% endif %}><span class="num">1</span> Background</a>
+    <a href="/people" {% if nav.active == "people" %}aria-current="page"{% endif %}><span class="num">2</span> People</a>
+    <a href="/review" {% if nav.active == "review" %}aria-current="page"{% endif %}><span class="num">3</span> Review and send</a>
+    <a href="/track" {% if nav.active == "track" %}aria-current="page"{% endif %}><span class="num">4</span> Track</a>
+  </nav>
+  <div class="status">
+    <span title="Language model used for reading CVs and drafting">Model: {{ nav.model }}</span>
+    {% if nav.demo_mode %}<span class="demo" title="Every email goes to your own address, enforced on the server">Demo mode: emails go only to you</span>{% endif %}
+  </div>
+</header>
+<main>
+{% block main %}{% endblock %}
+</main>
+<footer class="foot">
+  Pool: {{ nav.companies }} startups, {{ nav.founders }} founders, every fact linked to its source. Nothing is sent to founders.
+</footer>
+</body>
+</html>

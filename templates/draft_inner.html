@@ -1,0 +1,43 @@
+<div class="draft" id="draft-{{ v.d.founder_id }}">
+  <div class="draft-head">
+    <div>
+      <h2>To {{ v.founder_name }}, {{ v.company }}</h2>
+      <p class="meta">Address: {% if v.to.is_empty() %}none found{% else %}<code>{{ v.to }}</code> ({{ v.to_status }}){% endif %} · Drafted by: {{ v.d.mode }}{% if !v.stage.is_empty() %} · Stage: {{ v.stage }}{% endif %}</p>
+      <p class="meta">A send goes to: <strong>{% if v.sends_to.is_empty() %}nobody yet (add your email on Background){% else %}{{ v.sends_to }}{% endif %}</strong>{% if demo %} (demo mode){% endif %}</p>
+    </div>
+  </div>
+  {% if !note.is_empty() %}<p class="notice" role="status">{{ note|safe }}</p>{% endif %}
+  <div class="draft-grid">
+    <form class="draft-form" hx-post="/drafts/{{ v.d.founder_id }}/save" hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML">
+      <label class="field">Subject <input name="subject" value="{{ v.d.subject }}"></label>
+      <label class="field">Body <textarea name="body" rows="14">{{ v.d.body }}</textarea></label>
+      <div class="row">
+        <button class="btn" type="submit">Save and re-check</button>
+        <button class="btn" type="button" hx-post="/drafts/{{ v.d.founder_id }}/generate" hx-vals='{"mode":"template"}' hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML">Rebuild from facts</button>
+        <button class="btn" type="button" hx-post="/drafts/{{ v.d.founder_id }}/generate" hx-vals='{"mode":"model"}' hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML" hx-indicator="#ind-{{ v.d.founder_id }}">Rewrite with model</button>
+        <span id="ind-{{ v.d.founder_id }}" class="htmx-indicator muted">Writing with the local model, this can take a minute…</span>
+      </div>
+    </form>
+    <aside class="facts-used" aria-label="Fact check">
+      <h3>Fact check</h3>
+      {% if v.flagged == 0 %}<p class="ok-line">Every sentence is backed by a stored fact.</p>{% else %}<p class="warn-line">{{ v.flagged }} sentence(s) not backed by a stored fact.</p>{% endif %}
+      <ol class="claims">
+        {% for c in v.d.claims %}
+        <li class="{{ crate::web::claim_class(c) }}">
+          <span class="mark" aria-hidden="true">{% if c.supported %}✓{% else %}!{% endif %}</span>
+          <span class="sr-only">{% if c.supported %}Supported:{% else %}Not supported:{% endif %}</span>
+          <span class="text">{{ c.text }}</span>
+          {% if !c.unsupported.is_empty() %}<span class="why">No fact for: {{ c.unsupported.join(", ") }}</span>{% endif %}
+          {% if !c.basis.is_empty() %}<span class="why">From: {{ c.basis.join("; ") }}</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+    </aside>
+  </div>
+  <form class="send-row" hx-post="/drafts/{{ v.d.founder_id }}/send" hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML">
+    {% if v.flagged > 0 %}
+    <label class="check"><input type="checkbox" name="confirm_flagged"> I checked the flagged sentences and they are true</label>
+    {% endif %}
+    <button class="btn primary" type="submit">{% if smtp %}Send test to me{% else %}Send test to me (opens your mail app){% endif %}</button>
+  </form>
+</div>

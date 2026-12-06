@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Review and send · Founder outreach{% endblock %}
+{% block main %}
+<div class="page-head">
+  <h1>Review and send</h1>
+  <p class="lede">Every draft is built from stored facts. Sentences that no fact supports are flagged. {% if nav.demo_mode %}Demo mode is on, so sending goes only to your own address.{% endif %}</p>
+</div>
+{% if queue.is_empty() %}
+<p class="empty">No drafts yet. <a href="/people">Pick founders on the People screen</a> and draft emails.</p>
+{% else %}
+<div class="review">
+  <nav class="queue" aria-label="Drafts">
+    <ul>
+    {% for q in queue %}
+      <li><a href="/review?f={{ q.founder_id }}" {% if let Some(c) = current %}{% if c.d.founder_id == q.founder_id %}aria-current="true"{% endif %}{% endif %}>
+        <span class="name">{{ q.name }}</span>
+        <span class="meta">{{ q.company }} · {{ q.stage }}{% if q.flagged > 0 %} · {{ q.flagged }} flagged{% endif %}</span>
+      </a></li>
+    {% endfor %}
+    </ul>
+  </nav>
+  <section id="editor">
+    {% if let Some(v) = current %}
+      {% let smtp = smtp_ready %}
+      {% let demo = nav.demo_mode %}
+      {% let note = "" %}
+      {% include "draft_inner.html" %}
+    {% endif %}
+  </section>
+</div>
+{% endif %}
+{% endblock %}

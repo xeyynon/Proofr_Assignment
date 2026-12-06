@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Your background · Founder outreach{% endblock %}
+{% block main %}
+<div class="page-head">
+  <h1>Your background</h1>
+  <p class="lede">Add your CV and a few answers. The tool reads out the facts it will match on; you check them.</p>
+</div>
+{% if !msg.is_empty() %}<p class="notice" role="status">{{ msg }}</p>{% endif %}
+<div class="two-col">
+  <section>
+    <form class="card" action="/background/cv" method="post" enctype="multipart/form-data">
+      <h2>CV</h2>
+      <label class="field">PDF (text-based, up to 5 MB)
+        <input type="file" name="cv" accept=".pdf,.txt,application/pdf,text/plain">
+      </label>
+      <label class="field">Or paste your profile text
+        <textarea name="cv_text" rows="5" placeholder="Education, work, projects, skills"></textarea>
+      </label>
+      {% if p.cv_chars > 0 %}<p class="muted">A CV is stored ({{ p.cv_chars }} characters). Uploading again replaces the facts read from it.</p>{% endif %}
+      <button class="btn primary" type="submit">Read my CV</button>
+    </form>
+
+    <form class="card" action="/background/profile" method="post">
+      <h2>About you</h2>
+      <div class="grid2">
+        <label class="field">Name <input name="name" value="{{ p.name }}" autocomplete="name"></label>
+        <label class="field">Your email (test sends go here) <input name="email" type="email" value="{{ p.email }}" autocomplete="email"></label>
+      </div>
+      <label class="field">One line about you
+        <input name="headline" value="{{ p.headline }}" placeholder="a final-year CS student who has shipped two Rust services">
+      </label>
+      <label class="field">What you are asking for
+        <input name="ask" value="{{ p.ask }}" placeholder="a 15-minute call about an internship on the backend team">
+      </label>
+      <h3>Three questions</h3>
+      <label class="field">Where is your hometown, and where did you go to school?
+        <input name="hometown" value="{{ p.hometown }}" placeholder="Shillong">
+      </label>
+      <label class="field">What do you spend real time on? (comma separated)
+        <input name="time_on" value="{{ p.time_on }}" placeholder="open-source compilers, chess">
+      </label>
+      <label class="field">Anything else you are into? (comma separated)
+        <input name="other" value="{{ p.other }}" placeholder="trail running, Carnatic music">
+      </label>
+      <h3>What you want in a startup</h3>
+      <div class="grid2">
+        <label class="field">Sectors <input name="sectors" value="{{ p.sectors }}" placeholder="AI, fintech, dev tools"></label>
+        <label class="field">Stages <input name="stages" value="{{ p.stages }}" placeholder="seed, series-a"></label>
+        <label class="field">Cities <input name="cities" value="{{ p.cities }}" placeholder="Bangalore, Mumbai"></label>
+        <label class="check"><input type="checkbox" name="remote" {% if p.remote %}checked{% endif %}> Remote is fine</label>
+      </div>
+      <button class="btn primary" type="submit">Save</button>
+    </form>
+
+    <form class="danger-zone" action="/data/delete" method="post">
+      <button class="btn link-danger" type="submit">Delete all my data from this server</button>
+    </form>
+  </section>
+
+  <aside class="card sticky" aria-labelledby="read-h">
+    <h2 id="read-h">What we read</h2>
+    <p class="muted">Remove anything wrong and add what is missing. Only these facts are used for matching and emails.</p>
+    <div id="chips">{% include "chips.html" %}</div>
+    <form class="add-fact" hx-post="/facts" hx-target="#chips" hx-swap="innerHTML" hx-on::after-request="this.reset()">
+      <select name="fact_type" aria-label="Fact type">
+        <option value="school">Education</option>
+        <option value="past_company">Company</option>
+        <option value="skill">Skill</option>
+        <option value="city">Place</option>
+        <option value="hometown">Hometown</option>
+        <option value="interest">Interest</option>
+      </select>
+      <input name="value" required placeholder="Add a fact" aria-label="Fact value">
+      <button class="btn" type="submit">Add</button>
+    </form>
+    <a class="btn primary wide" href="/people">See ranked founders</a>
+  </aside>
+</div>
+{% endblock %}

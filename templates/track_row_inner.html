@@ -1,0 +1,10 @@
+<tr id="row-{{ r.o.founder_id }}">
+  <td><a href="/review?f={{ r.o.founder_id }}">{{ r.name }}</a><span class="meta block">{{ r.company }}</span></td>
+  <td><select name="stage" form="f-{{ r.o.founder_id }}" aria-label="Stage for {{ r.name }}">
+    {% for s in stages %}<option {% if r.o.stage == **s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+  </select></td>
+  <td><input type="date" name="follow_up" value="{{ r.o.follow_up }}" form="f-{{ r.o.founder_id }}" aria-label="Follow-up date for {{ r.name }}"></td>
+  <td><input name="note" value="{{ r.o.note }}" form="f-{{ r.o.founder_id }}" aria-label="Note for {{ r.name }}" placeholder="Add a note"></td>
+  <td class="meta">{{ r.last_event }}</td>
+  <td><form id="f-{{ r.o.founder_id }}" hx-post="/track/{{ r.o.founder_id }}" hx-target="#row-{{ r.o.founder_id }}" hx-swap="outerHTML"><button class="btn small" type="submit">{% if saved %}Saved{% else %}Save{% endif %}</button></form></td>
+</tr>

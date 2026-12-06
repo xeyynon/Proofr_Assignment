@@ -1,0 +1,14 @@
+{% if n_facts == 0 %}
+<p class="empty">No facts yet. Read a CV or add them by hand.</p>
+{% endif %}
+{% for g in groups %}{% if !g.facts.is_empty() %}
+<div class="chip-group">
+  <h3>{{ g.label }}</h3>
+  <ul class="chips">
+  {% for f in g.facts %}
+    <li class="chip"><span>{{ f.value }}</span> <span class="src" title="Where this came from">{{ f.source }}</span>
+      <button class="x" hx-post="/facts/{{ f.id }}/delete" hx-target="#chips" hx-swap="innerHTML" aria-label="Remove {{ f.value }}">×</button></li>
+  {% endfor %}
+  </ul>
+</div>
+{% endif %}{% endfor %}

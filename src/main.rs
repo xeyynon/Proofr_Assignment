@@ -1,10 +1,67 @@
-use axum::{routing::get, Router};
+mod draft;
+mod extract;
+mod llm;
+mod mail;
+mod pool;
+mod rank;
+mod store;
+mod text;
+mod web;
+
+use axum::routing::{get, post};
+use axum::{extract::DefaultBodyLimit, response::Redirect, Router};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use tower_http::services::ServeDir;
 
 #[tokio::main]
-async fn main() {
-    let app = Router::new().route("/health", get(|| async { "ok" }));
+async fn main() -> anyhow::Result<()> {
+    let root = PathBuf::from(std::env::var("APP_ROOT").unwrap_or_else(|_| ".".into()));
+    let data_dir = root.join("data");
+    let pool = pool::Pool::load(&data_dir)?;
+    let db_path = std::env::var("DB_PATH").unwrap_or_else(|_| data_dir.join("app.db").to_string_lossy().into_owned());
+    let store = store::Store::open(&db_path)?;
+    let app = Arc::new(web::App {
+        pool,
+        store: Mutex::new(store),
+        llm: llm::Llm::from_env(),
+        mailer: mail::Mailer::from_env(),
+    });
+    println!(
+        "pool: {} companies, {} founders, {} facts, {} email candidates; demo mode: {}",
+        app.pool.companies.len(),
+        app.pool.founders.len(),
+        app.pool.facts.len(),
+        app.pool.emails.len(),
+        app.mailer.demo_mode
+    );
+
+    let router = Router::new()
+        .route("/", get(|| async { Redirect::to("/background") }))
+        .route("/health", get(|| async { "ok" }))
+        .route("/background", get(web::background))
+        .route("/background/cv", post(web::upload_cv))
+        .route("/background/profile", post(web::save_profile))
+        .route("/facts", post(web::add_fact))
+        .route("/facts/{id}/delete", post(web::delete_fact))
+        .route("/data/delete", post(web::delete_all))
+        .route("/people", get(web::people))
+        .route("/people/{id}", get(web::profile))
+        .route("/drafts/bulk", post(web::bulk_draft))
+        .route("/drafts/{id}/generate", post(web::generate))
+        .route("/drafts/{id}/save", post(web::save_draft))
+        .route("/drafts/{id}/send", post(web::send))
+        .route("/review", get(web::review))
+        .route("/track", get(web::track))
+        .route("/track.csv", get(web::track_csv))
+        .route("/track/{id}", post(web::update_track))
+        .nest_service("/static", ServeDir::new(root.join("static")))
+        .layer(DefaultBodyLimit::max(6 * 1024 * 1024))
+        .with_state(app);
+
     let addr = std::env::var("BIND").unwrap_or_else(|_| "0.0.0.0:8080".into());
-    let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();
-    println!("listening on {addr}");
-    axum::serve(listener, app).await.unwrap();
+    let listener = tokio::net::TcpListener::bind(&addr).await?;
+    println!("listening on http://{addr}");
+    axum::serve(listener, router).await?;
+    Ok(())
 }
