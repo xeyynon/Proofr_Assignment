@@ -29,3 +29,6 @@ Thumbs.db
 .vscode/
 .idea/
 .claude/settings.local.json
+
+# Rust build output
+target/
