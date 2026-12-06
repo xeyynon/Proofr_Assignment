@@ -1,0 +1,97 @@
+entity_type,entity_id,fact_type,value,quote,source_url,retrieved_at
+founder,yenmo--ashutosh-purohit,role,CEO & Co-founder,"Ashutosh Purohit CEO & Co-founder YENMO Ashutosh is CEO, co-founder and a BITSian at heart.",https://yenmo.in/about,2026-12-06
+founder,yenmo--ashutosh-purohit,school,BITS,"Ashutosh is CEO, co-founder and a BITSian at heart. Before YENMO he worked at Navi and Swiggy.",https://yenmo.in/about,2026-12-06
+founder,yenmo--ashutosh-purohit,past_company,Navi,"Ashutosh is CEO, co-founder and a BITSian at heart. Before YENMO he worked at Navi and Swiggy.",https://yenmo.in/about,2026-12-06
+founder,yenmo--ashutosh-purohit,past_company,Swiggy,"Ashutosh is CEO, co-founder and a BITSian at heart. Before YENMO he worked at Navi and Swiggy.",https://yenmo.in/about,2026-12-06
+founder,yenmo--aryan-agarwal,role,CTO & Co-founder,Aryan Agarwal CTO & Co-founder YENMO Aryan is Co-Founder and CTO.,https://yenmo.in/about,2026-12-06
+founder,yenmo--aryan-agarwal,past_company,BrowserStack,Aryan is Co-Founder and CTO. Before YENMO he worked at Browserstack and ran a capital management firm.,https://yenmo.in/about,2026-12-06
+company,yenmo,sector,lending,THE GOOD LOAN COMPANY Borrow against your mutual funds and shares,https://yenmo.in/,2026-12-06
+company,yenmo,city,Bengaluru,"Contact Email: support@yenmo.in Location: Bengaluru, India",https://yenmo.in/about,2026-12-06
+founder,clueso--akash-anand,role,Co-founder & CEO,Akash Anand Co-founder & CEO Neel Balar Co-founder & CBO Prajwal Prakash Co-founder & CTO,https://clueso.io/about,2026-12-06
+founder,clueso--neel-balar,role,Co-founder & CBO,Akash Anand Co-founder & CEO Neel Balar Co-founder & CBO Prajwal Prakash Co-founder & CTO,https://clueso.io/about,2026-12-06
+founder,clueso--prajwal-prakash,role,Co-founder & CTO,Akash Anand Co-founder & CEO Neel Balar Co-founder & CBO Prajwal Prakash Co-founder & CTO,https://clueso.io/about,2026-12-06
+founder,clueso--akash-anand,school,IIT Madras,"Akash Anand, Neel Balar, and Prajwal Prakash founded Clueso in 2023, after meeting at IIT Madras.",https://clueso.io/about,2026-12-06
+founder,clueso--neel-balar,school,IIT Madras,"Akash Anand, Neel Balar, and Prajwal Prakash founded Clueso in 2023, after meeting at IIT Madras.",https://clueso.io/about,2026-12-06
+founder,clueso--prajwal-prakash,school,IIT Madras,"Akash Anand, Neel Balar, and Prajwal Prakash founded Clueso in 2023, after meeting at IIT Madras.",https://clueso.io/about,2026-12-06
+company,clueso,founded_year,2023,"Akash Anand, Neel Balar, and Prajwal Prakash founded Clueso in 2023, after meeting at IIT Madras.",https://clueso.io/about,2026-12-06
+company,clueso,stage,series-a,"Raised in total, including a Series A led by Dharana Capital",https://clueso.io/about,2026-12-06
+company,clueso,sector,AI video creation,Agentic video creation platform for every team,https://clueso.io/,2026-12-06
+company,clueso,hiring,"design, engineering, customer success","We're a team of 40 across San Francisco and Bengaluru, hiring in design, engineering, and customer success.",https://clueso.io/about,2026-12-06
+founder,coupl--kushagra-manglik,role,"Co-Founder, CEO","Kushagra Manglik Co-Founder, CEO Kushagra is the Co-Founder, CEO of Coupl.",https://coupl.money/about-us,2026-12-06
+founder,coupl--kushagra-manglik,school,IIT Kanpur,"Kushagra is the Co-Founder, CEO of Coupl. Forbes 30 Under 30 Asia honoree. IIT Kanpur alum with experience at IBM Research.",https://coupl.money/about-us,2026-12-06
+founder,coupl--kushagra-manglik,past_company,IBM Research,"Kushagra is the Co-Founder, CEO of Coupl. Forbes 30 Under 30 Asia honoree. IIT Kanpur alum with experience at IBM Research.",https://coupl.money/about-us,2026-12-06
+company,coupl,founded_year,2022,2022 Founded & Backed by Y Combinator (S22) Kushagra founded Coupl after meeting at Entrepreneur First.,https://coupl.money/about-us,2026-12-06
+company,coupl,sector,fintech,"A highly skilled team of product engineers, designers, and operators building world-class fintech for India's couples.",https://coupl.money/about-us,2026-12-06
+founder,drdroid--siddarth-jain,role,Founder,Founders Siddarth Jain Data Scientist IIT Delhi Loves to write about startups,https://drdroid.io/about-us,2026-12-06
+founder,drdroid--dipesh-mittal,role,Founder,Founders Siddarth Jain Data Scientist IIT Delhi Loves to write about startups Dipesh Mittal Backend Engineer IIT Delhi Loves to make games,https://drdroid.io/about-us,2026-12-06
+founder,drdroid--siddarth-jain,school,IIT Delhi,Siddarth Jain Data Scientist IIT Delhi Loves to write about startups,https://drdroid.io/about-us,2026-12-06
+founder,drdroid--siddarth-jain,skill,data science,Siddarth Jain Data Scientist IIT Delhi Loves to write about startups,https://drdroid.io/about-us,2026-12-06
+founder,drdroid--siddarth-jain,interest,writing about startups,Siddarth Jain Data Scientist IIT Delhi Loves to write about startups,https://drdroid.io/about-us,2026-12-06
+founder,drdroid--dipesh-mittal,school,IIT Delhi,Dipesh Mittal Backend Engineer IIT Delhi Loves to make games,https://drdroid.io/about-us,2026-12-06
+founder,drdroid--dipesh-mittal,skill,backend engineering,Dipesh Mittal Backend Engineer IIT Delhi Loves to make games,https://drdroid.io/about-us,2026-12-06
+founder,drdroid--dipesh-mittal,interest,making games,Dipesh Mittal Backend Engineer IIT Delhi Loves to make games,https://drdroid.io/about-us,2026-12-06
+company,drdroid,sector,AI SRE / incident response,The self-learning AI SRE agent. DrDroid maps your stack into a live knowledge graph,https://drdroid.io/,2026-12-06
+founder,paasa--nitish-sahni,role,Co-founder and CEO,Nitish Sahni Co-founder and CEO Sparsh Sharma Co-founder and CPO,https://paasa.com/story,2026-12-06
+founder,paasa--sparsh-sharma,role,Co-founder and CPO,Nitish Sahni Co-founder and CEO Sparsh Sharma Co-founder and CPO,https://paasa.com/story,2026-12-06
+company,paasa,sector,global investing (fintech),"Today, Paasa is the simplest way for any Indian, wherever they live, to invest in any stock, ETF or currency around the world.",https://paasa.com/story,2026-12-06
+founder,adalat-ai--utkarsh-saxena,role,Co-founder & CEO,"Utkarsh Saxena, co-founder & CEO, has seen the legal system from multiple vantage points.",https://adalat.ai/about-us,2026-12-06
+founder,adalat-ai--utkarsh-saxena,school,University of Delhi,"Utkarsh holds a BA/LLB from the University of Delhi, an LLM from Harvard Law School as an Inlaks scholar",https://adalat.ai/about-us,2026-12-06
+founder,adalat-ai--utkarsh-saxena,school,Harvard Law School,"Utkarsh holds a BA/LLB from the University of Delhi, an LLM from Harvard Law School as an Inlaks scholar",https://adalat.ai/about-us,2026-12-06
+founder,adalat-ai--utkarsh-saxena,past_company,World Bank,"at the Ministry of Finance, as well as at the World Bank and the Boston Consulting Group.",https://adalat.ai/about-us,2026-12-06
+founder,adalat-ai--utkarsh-saxena,past_company,Boston Consulting Group,"at the Ministry of Finance, as well as at the World Bank and the Boston Consulting Group.",https://adalat.ai/about-us,2026-12-06
+founder,adalat-ai--arghya-bhattacharya,role,Co-founder and CTO,"Arghya Bhattacharya , co-founder and CTO, is a leading AI and machine learning researcher.",https://adalat.ai/about-us,2026-12-06
+founder,adalat-ai--arghya-bhattacharya,skill,AI and machine learning research,"Arghya Bhattacharya , co-founder and CTO, is a leading AI and machine learning researcher.",https://adalat.ai/about-us,2026-12-06
+founder,adalat-ai--arghya-bhattacharya,school,IIIT Hyderabad,He holds a bachelor's in computer science and a master's in artificial intelligence from IIIT Hyderabad,https://adalat.ai/about-us,2026-12-06
+founder,adalat-ai--arghya-bhattacharya,past_company,Enterpret,"As the first founding engineer at Enterpret, he led the development of cutting-edge NLP models",https://adalat.ai/about-us,2026-12-06
+company,adalat-ai,sector,justice tech (legal AI),Building India's End-to-End Justice Tech Stack,https://adalat.ai/,2026-12-06
+company,adalat-ai,hiring,open positions page,"Open positions The future starts today, and we're creating it together.",https://adalat.ai/careers,2026-12-06
+founder,infinity--sourav-choraria,role,Founder,Meet the Founders Behind Infinity Infinity's journey began when brothers Sourav and Sidharth Choraria set out to solve a problem,https://www.infinityapp.in/about-us,2026-12-06
+founder,infinity--sidharth-choraria,role,Founder,Meet the Founders Behind Infinity Infinity's journey began when brothers Sourav and Sidharth Choraria set out to solve a problem,https://www.infinityapp.in/about-us,2026-12-06
+company,infinity,founded_year,2023,"Founded in 2023, Infinity is redefining how businesses move money across borders.",https://www.infinityapp.in/about-us,2026-12-06
+company,infinity,sector,cross-border payments,"Founded in 2023, Infinity is redefining how businesses move money across borders.",https://www.infinityapp.in/about-us,2026-12-06
+founder,superkalam--vimal-singh-rathore,role,Founder · Mentor,Built Coursavy (acq. by Unacademy) Vimal Singh Rathore Founder · Mentor,https://superkalam.com/,2026-12-06
+founder,superkalam--vimal-singh-rathore,past_company,Coursavy (acquired by Unacademy),Built Coursavy (acq. by Unacademy) Vimal Singh Rathore Founder · Mentor,https://superkalam.com/,2026-12-06
+founder,superkalam--aseem-gupta,role,Founder,BITS Alumni Aseem Gupta Founder,https://superkalam.com/,2026-12-06
+founder,superkalam--aseem-gupta,school,BITS,BITS Alumni Aseem Gupta Founder,https://superkalam.com/,2026-12-06
+founder,superkalam--lakshay-nagpal,role,Founder,BITS Alumni Lakshay Nagpal Founder,https://superkalam.com/,2026-12-06
+founder,superkalam--lakshay-nagpal,school,BITS,BITS Alumni Lakshay Nagpal Founder,https://superkalam.com/,2026-12-06
+company,superkalam,sector,edtech (UPSC preparation),"We are building SuperKalam , a revolutionary AI-backed education initiative",https://superkalam.com/about-us,2026-12-06
+founder,bolna-ai--maitreya-wagh,role,Founder and CEO,"Maitreya Wagh, Founder and CEO of Bolna said",https://bolna.ai/newsroom/bolna-bags-63-million-seed-funding-led-by-general-catalyst-to-build-indias-voice-ai-platform,2026-12-06
+founder,bolna-ai--prateek-sachan,role,Founder & CTO,"said Prateek Sachan, Founder & CTO of Bolna",https://bolna.ai/newsroom/bolna-bags-63-million-seed-funding-led-by-general-catalyst-to-build-indias-voice-ai-platform,2026-12-06
+company,bolna-ai,stage,seed,"Bolna , a Bengaluru-based voice AI startup, has raised $6.3 million in a seed funding round",https://bolna.ai/newsroom/bolna-bags-63-million-seed-funding-led-by-general-catalyst-to-build-indias-voice-ai-platform,2026-12-06
+company,bolna-ai,city,Bengaluru,"Bolna , a Bengaluru-based voice AI startup, has raised $6.3 million in a seed funding round",https://bolna.ai/newsroom/bolna-bags-63-million-seed-funding-led-by-general-catalyst-to-build-indias-voice-ai-platform,2026-12-06
+company,bolna-ai,sector,voice AI,"Bolna , a Bengaluru-based voice AI startup, has raised $6.3 million in a seed funding round",https://bolna.ai/newsroom/bolna-bags-63-million-seed-funding-led-by-general-catalyst-to-build-indias-voice-ai-platform,2026-12-06
+company,bolna-ai,founded_year,2024,"Founded in 2024 , Bolna is building a self-serve platform",https://bolna.ai/newsroom/bolna-bags-63-million-seed-funding-led-by-general-catalyst-to-build-indias-voice-ai-platform,2026-12-06
+company,landeed,hiring,careers page lists open roles,"We're building the machine that reconciles them, in software, and in person at the counter. See open roles",https://www.landeed.com/careers,2026-12-06
+founder,compup--anurag-dixit,role,Founder,"Founded in 2019 by Anurag Dixit, Anshul Mishra, and Ramesh Konatham, HireSure enables companies",https://entrackr.com/2023/02/hiresure-bags-seed-round-co-led-by-y-combinator-and-three-state-capital/,2026-12-06
+founder,compup--anshul-mishra,role,Founder,"Founded in 2019 by Anurag Dixit, Anshul Mishra, and Ramesh Konatham, HireSure enables companies",https://entrackr.com/2023/02/hiresure-bags-seed-round-co-led-by-y-combinator-and-three-state-capital/,2026-12-06
+founder,compup--ramesh-konatham,role,Founder,"Founded in 2019 by Anurag Dixit, Anshul Mishra, and Ramesh Konatham, HireSure enables companies",https://entrackr.com/2023/02/hiresure-bags-seed-round-co-led-by-y-combinator-and-three-state-capital/,2026-12-06
+company,compup,founded_year,2019,Dec-2019 Launched CompUp Introduced first module HireSure.ai,https://www.compup.io/about-us,2026-12-06
+company,compup,sector,compensation management (HR tech),"launching CompUp, a full-stack compensation management platform.",https://entrackr.com/2023/02/hiresure-bags-seed-round-co-led-by-y-combinator-and-three-state-capital/,2026-12-06
+company,maya-labs,sector,program synthesis research,PAC-1 is our first-generation program synthesis engine,https://mayalabs.io/,2026-12-06
+founder,landeed--sanjay-mandava,role,Founder,"Founded in 2022 by Sanjay Mandava, ZJ Lin, and Jonathan Richards, Landeed helps users search property titles",https://entrackr.com/2024/06/y-combinator-backed-proptech-startup-landeed-raises-strategic-funding/,2026-12-06
+founder,landeed--zj-lin,role,Founder,"Founded in 2022 by Sanjay Mandava, ZJ Lin, and Jonathan Richards, Landeed helps users search property titles",https://entrackr.com/2024/06/y-combinator-backed-proptech-startup-landeed-raises-strategic-funding/,2026-12-06
+founder,landeed--jonathan-richards,role,Founder,"Founded in 2022 by Sanjay Mandava, ZJ Lin, and Jonathan Richards, Landeed helps users search property titles",https://entrackr.com/2024/06/y-combinator-backed-proptech-startup-landeed-raises-strategic-funding/,2026-12-06
+company,landeed,founded_year,2022,"Founded in 2022 by Sanjay Mandava, ZJ Lin, and Jonathan Richards, Landeed helps users search property titles",https://entrackr.com/2024/06/y-combinator-backed-proptech-startup-landeed-raises-strategic-funding/,2026-12-06
+company,landeed,sector,proptech,Y Combinator-backed proptech startup Landeed raises strategic funding,https://entrackr.com/2024/06/y-combinator-backed-proptech-startup-landeed-raises-strategic-funding/,2026-12-06
+founder,clinikally--arjun-soin,role,founder and CEO,"As of the last funding round, founder and CEO Soin had more than 90% stake in the company.",https://entrackr.com/2023/09/clinikally-raises-2-6-mn-from-y-combinator-tribe-capital-and-others/,2026-12-06
+company,clinikally,founded_year,2021,"Founded in late 2021 by Arjun Soin, Clinikally connects consumers with licensed dermatology practitioners",https://entrackr.com/2023/09/clinikally-raises-2-6-mn-from-y-combinator-tribe-capital-and-others/,2026-12-06
+company,clinikally,sector,dermatology healthtech,"Founded in late 2021 by Arjun Soin, Clinikally connects consumers with licensed dermatology practitioners",https://entrackr.com/2023/09/clinikally-raises-2-6-mn-from-y-combinator-tribe-capital-and-others/,2026-12-06
+company,clinikally,city,Gurugram,"The Gurugram-based company claims to have served more than 450,000 users spanning 500 cities.",https://entrackr.com/2023/09/clinikally-raises-2-6-mn-from-y-combinator-tribe-capital-and-others/,2026-12-06
+founder,gullak-money--manthan-shah,role,Founder,"Founded in January 2022 by former JusPay executives Manthan Shah, Dilip Jain and Naimisha Rao",https://entrackr.com/2022/06/gullak-raises-rs-10-cr-in-fresh-round/,2026-12-06
+founder,gullak-money--dilip-jain,role,Founder,"Founded in January 2022 by former JusPay executives Manthan Shah, Dilip Jain and Naimisha Rao",https://entrackr.com/2022/06/gullak-raises-rs-10-cr-in-fresh-round/,2026-12-06
+founder,gullak-money--naimisha-rao,role,Founder,"Founded in January 2022 by former JusPay executives Manthan Shah, Dilip Jain and Naimisha Rao",https://entrackr.com/2022/06/gullak-raises-rs-10-cr-in-fresh-round/,2026-12-06
+founder,gullak-money--manthan-shah,past_company,JusPay,"Founded in January 2022 by former JusPay executives Manthan Shah, Dilip Jain and Naimisha Rao",https://entrackr.com/2022/06/gullak-raises-rs-10-cr-in-fresh-round/,2026-12-06
+founder,gullak-money--dilip-jain,past_company,JusPay,"Founded in January 2022 by former JusPay executives Manthan Shah, Dilip Jain and Naimisha Rao",https://entrackr.com/2022/06/gullak-raises-rs-10-cr-in-fresh-round/,2026-12-06
+founder,gullak-money--naimisha-rao,past_company,JusPay,"Founded in January 2022 by former JusPay executives Manthan Shah, Dilip Jain and Naimisha Rao",https://entrackr.com/2022/06/gullak-raises-rs-10-cr-in-fresh-round/,2026-12-06
+company,gullak-money,founded_year,2022,"Founded in January 2022 by former JusPay executives Manthan Shah, Dilip Jain and Naimisha Rao",https://entrackr.com/2022/06/gullak-raises-rs-10-cr-in-fresh-round/,2026-12-06
+company,gullak-money,sector,digital gold savings (fintech),"Buy 24K 999 gold from just ₹100, and keep adding to it daily",https://gullak.money/,2026-12-06
+founder,redapto--anirudh-pupneja,role,Founder,"Founded in 2025 by Anirudh Pupneja and Cheril Shah , Redapto builds AI systems",https://www.ceovine.com/redapto-raises-500k-in-pre-seed-funding-led-by-y-combinator,2026-12-06
+founder,redapto--cheril-shah,role,Founder,"Founded in 2025 by Anirudh Pupneja and Cheril Shah , Redapto builds AI systems",https://www.ceovine.com/redapto-raises-500k-in-pre-seed-funding-led-by-y-combinator,2026-12-06
+company,redapto,founded_year,2025,"Founded in 2025 by Anirudh Pupneja and Cheril Shah , Redapto builds AI systems",https://www.ceovine.com/redapto-raises-500k-in-pre-seed-funding-led-by-y-combinator,2026-12-06
+company,redapto,sector,agentic AI for physical operations,"Redapto is the agentic AI platform for the critical operations behind manufacturing, logistics, energy, and defense.",https://www.redapto.com/,2026-12-06
+founder,maya-labs--sibesh-kar,role,Founder/CEO,Sibesh Kar Founder/CEO at Maya Labs. Fascinated by things that self-replicate.,https://blog.mayalabs.io/author/sibesh/,2026-12-06
+founder,maya-labs--sibesh-kar,interest,symbolic AI & program synthesis,areas of interest: symbolic AI & program synthesis cognitive science ontologies in physics self-replicating machines non-dualism game engines graphic novels,https://sibeshkar.github.io/,2026-12-06
+founder,maya-labs--sibesh-kar,interest,cognitive science,areas of interest: symbolic AI & program synthesis cognitive science ontologies in physics self-replicating machines non-dualism game engines graphic novels,https://sibeshkar.github.io/,2026-12-06
+founder,maya-labs--sibesh-kar,interest,game engines,areas of interest: symbolic AI & program synthesis cognitive science ontologies in physics self-replicating machines non-dualism game engines graphic novels,https://sibeshkar.github.io/,2026-12-06
+founder,maya-labs--sibesh-kar,interest,graphic novels,areas of interest: symbolic AI & program synthesis cognitive science ontologies in physics self-replicating machines non-dualism game engines graphic novels,https://sibeshkar.github.io/,2026-12-06

@@ -13,7 +13,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
 
-UA = "founder-outreach-provenance-check/0.1 (assignment; manual sample)"
+UA = "founder-outreach-research/0.1 (assignment; built with Claude)"
 
 
 def normalise(text: str) -> str:
@@ -30,13 +30,17 @@ def fetch(url: str, last_hit: dict) -> str | None:
     if wait > 0:
         time.sleep(wait)
     last_hit[host] = time.time()
-    try:
-        req = urllib.request.Request(url, headers={"User-Agent": UA})
-        with urllib.request.urlopen(req, timeout=20) as r:
-            return r.read().decode("utf-8", errors="replace")
-    except Exception as e:  # report, don't crash the whole run
-        print(f"  FETCH FAIL {url}: {e}")
-        return None
+    err = None
+    for attempt in range(3):  # this network drops connections; retry before calling it a failure
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return r.read().decode("utf-8", errors="replace")
+        except Exception as e:  # report, don't crash the whole run
+            err = e
+            time.sleep(2 * (attempt + 1))
+    print(f"  FETCH FAIL {url}: {err}")
+    return None
 
 
 def main() -> int:
@@ -44,7 +48,7 @@ def main() -> int:
     facts = list(csv.DictReader(open(data / "facts.csv", encoding="utf-8")))
     pages: dict[str, str | None] = {}
     last_hit: dict[str, float] = {}
-    ok = bad = 0
+    ok = bad = unreachable = 0
     for i, f in enumerate(facts, start=2):
         url, quote = f["source_url"].strip(), f["quote"].strip()
         if not url or not quote:
@@ -55,13 +59,16 @@ def main() -> int:
             raw = fetch(url, last_hit)
             pages[url] = normalise(raw) if raw is not None else None
         page = pages[url]
-        if page is not None and normalise(quote) in page:
+        if page is None:
+            unreachable += 1
+            print(f"row {i}: PAGE UNREACHABLE {f['entity_id']} {f['fact_type']} ({url})")
+        elif normalise(quote) in page:
             ok += 1
         else:
             bad += 1
             print(f"row {i}: NOT FOUND {f['entity_id']} {f['fact_type']}={f['value']!r} in {url}")
-    print(f"\n{ok} facts confirmed, {bad} failed, {len(pages)} pages fetched")
-    return 1 if bad else 0
+    print(f"\n{ok} facts confirmed, {bad} quotes missing, {unreachable} on unreachable pages, {len(pages)} pages fetched")
+    return 1 if bad or unreachable else 0
 
 
 if __name__ == "__main__":
