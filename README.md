@@ -1,1 +1,50 @@
-# Proofr_Assignment
+# Founder outreach
+
+A cold-email tool for reaching founders of Indian startups, built for the Proofr founding-engineer assignment (reference product: [Mapped](https://mpped.com)).
+
+You add your CV and answer three questions. The tool ranks founders by what you have in common and how well their company fits you. It then drafts a short email that may only state facts it has a source for, and a checker flags any sentence it cannot back. You edit, send a test to yourself, and track what happens next. **It never emails a founder**: in demo mode the server rewrites every recipient to your own address.
+
+## Run it
+
+```bash
+git clone https://github.com/xeyynon/Proofr_Assignment.git
+cd Proofr_Assignment
+cp .env.example .env        # optional: Gmail app password for real test sends
+docker compose up --build   # http://localhost:8080
+```
+
+The app works at once in **template mode** (no model). The `model-pull` service downloads Qwen3.5 4B (about 3.4 GB) into the `ollama` container in the background; reading CVs and rewriting drafts with the model switch on when it is ready. No API keys are needed anywhere.
+
+## How it works
+
+| Step | What happens |
+|---|---|
+| 1. Background | PDF or pasted text → text → facts. Rules match every school, company, place and interest in the founder pool, plus a skill list; the local model adds more when it is running and is kept only if its words appear in the CV. You correct the facts on screen. |
+| 2. People | Every founder gets two scores: **A**, how well the company fits you (sector, stage, city, interests), and **B**, the founder's reason to care (skills their company needs plus **rarity-weighted common ground**, `Σ w_type · ln(N / n_k)`). The final score is the harmonic mean `2AB / (A + B)`, so both must be high. |
+| 3. Profile | Founder background, company card and email status. Every fact carries a numbered footnote to the page it came from. |
+| 4. Review and send | The draft is built only from stored facts. The checker splits it into sentences and flags any name or number that no fact supports, and a flagged draft cannot be sent until you edit it or confirm it. The model can rewrite a draft, but a rewrite that fails the check falls back to the template. |
+| 5. Track | Drafted → Sent → Replied → Call booked → Closed, with notes, follow-up dates and CSV export. |
+
+## The database
+
+`data/` holds the founder pool as CSV, with a source URL and an exact quote for every fact. `python -I tools/check_provenance.py` re-fetches each page and confirms the quote is still there. Startups were found through the YC India directory and press, but facts come only from sites whose terms and robots.txt allow it (details in `data/README.md`).
+
+**Founder emails:** published address → pattern guess (first@, first.last@ …) → MX lookup → SMTP `RCPT` check (nothing is sent) → catch-all probe. See `tools/find_emails.py`.
+
+## Stack
+
+Rust (axum 0.8, Askama, rusqlite with bundled SQLite, lettre, reqwest) · htmx 2.0.11, vendored · plain CSS with light and dark tokens · Ollama + Qwen3.5 4B, optional. One binary in a 148 MB image, ₹0 to run locally.
+
+## Development
+
+```bash
+bash scripts/dev.sh        # build in a rust:1-bookworm container and run on :8080 (uses host Ollama)
+bash scripts/dev.sh test   # unit tests
+```
+
+## Known limits
+
+- The pool is small and hand-checked, and dated to the week it was built.
+- Ranking weights are hand-set; there is no reply data to learn them from yet.
+- Replies are not read from your inbox (that needs OAuth), so you set the stage yourself.
+- On a laptop CPU the model takes tens of seconds per draft.
