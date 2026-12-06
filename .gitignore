@@ -32,3 +32,6 @@ Thumbs.db
 
 # Rust build output
 target/
+
+# Local screenshots and browser logs
+.playwright-mcp/

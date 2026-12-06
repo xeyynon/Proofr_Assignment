@@ -1,46 +1,45 @@
 {% extends "base.html" %}
-{% block title %}Ranked founders · Founder outreach{% endblock %}
+{% block title %}People | Founder outreach{% endblock %}
 {% block main %}
 <div class="page-head">
-  <h1>{{ total }} founders ranked for you</h1>
-  <p class="lede">Ranked by two things: how well the company fits what you want, and how much the founder would care about you, with rare shared facts counting more than common ones.
-    {% if n_facts == 0 %}<strong>You have no facts yet, so every score is low. <a href="/background">Add your background first.</a></strong>{% endif %}</p>
+  <h1>{% if q.is_empty() %}{{ total }} founders ranked for you{% else %}{{ matches.len() }} of {{ total }} founders match "{{ q }}"{% endif %}</h1>
+  <p class="lede">Each score combines how well the company fits what you want with how much the founder has reason to care about you. Rare things you share count for more than common ones.</p>
+  {% if n_facts == 0 %}<p class="notice">You have not added your background yet, so every score is 0 and the list is in name order. <a href="/background">Add your background</a> to rank founders.</p>{% endif %}
 </div>
 <form class="filters" method="get" action="/people" role="search">
-  <input name="q" value="{{ q }}" placeholder="Filter by name, company, sector or city" aria-label="Filter">
+  <input name="q" value="{{ q }}" placeholder="Name, company, sector or city" aria-label="Filter founders">
   <button class="btn" type="submit">Filter</button>
-  {% if !q.is_empty() %}<a class="btn quiet" href="/people">Clear</a>{% endif %}
+  {% if !q.is_empty() %}<a class="btn quiet" href="/people">Show all {{ total }}</a>{% endif %}
 </form>
-<form action="/drafts/bulk" method="post" class="people-form">
+<form action="/drafts/bulk" method="post">
   <div class="bulkbar">
-    <span class="muted">Tick founders, then draft emails for all of them at once.</span>
-    <button class="btn primary" type="submit">Draft emails for ticked</button>
+    <span class="caption-1">Select founders, then draft one email each. Drafts are built from facts only.</span>
+    <button class="btn primary" type="submit">Draft emails for selected</button>
   </div>
   {% if matches.is_empty() %}
-  <p class="empty">No founders match that filter.</p>
+  <div class="empty"><h2>No founders match "{{ q }}"</h2><p class="secondary">Try a company, sector or city name. <a href="/people">Show all {{ total }}</a></p></div>
   {% endif %}
   <ol class="people">
   {% for m in matches %}
     <li class="person">
       <input type="checkbox" name="f" value="{{ m.founder.founder_id }}" aria-label="Select {{ m.founder.name }}">
       <span class="avatar" aria-hidden="true">{{ m.initials() }}</span>
-      <button type="button" class="person-main" hx-get="/people/{{ m.founder.founder_id }}" hx-target="#drawer" hx-swap="innerHTML">
+      <button type="button" class="person-main" hx-get="/people/{{ m.founder.founder_id }}" hx-target="#drawer" hx-swap="innerHTML" aria-haspopup="dialog">
         <span class="name">{{ m.founder.name }}</span>
-        <span class="meta">{{ m.founder.role }}, {{ m.company.name }}{% if !m.company.hq_city.is_empty() %} · {{ m.company.hq_city }}{% endif %}{% if !m.company.stage.is_empty() %} · {{ m.company.stage }}{% endif %}</span>
-        <span class="why">
-          {% for s in m.shared.iter().take(2) %}<span class="chip small"><span class="k">{{ crate::web::cat_label(s.category) }}</span> {{ s.value }} <span class="rarity">{{ s.n }} of {{ total }}</span></span>{% endfor %}
-          {% for s in m.skills_met.iter().take(2) %}<span class="chip small"><span class="k">They need</span> {{ s }}</span>{% endfor %}
-          {% if m.shared.is_empty() && m.skills_met.is_empty() %}<span class="muted">No shared facts yet</span>{% endif %}
+        <span class="meta">{{ m.founder.role }}, {{ m.company.name }}{% if !m.company.hq_city.is_empty() %}, {{ m.company.hq_city }}{% endif %}</span>
+        <span class="reasons-line">
+          {% for s in m.shared.iter().take(2) %}<span class="reason">{{ s.lead() }} <b>{{ s.value }}</b>{% if !s.tail().is_empty() %} {{ s.tail() }}{% endif %} <span class="rarity">{{ s.n }} of {{ total }} founders</span></span>{% endfor %}
+          {% for s in m.skills_met.iter().take(2) %}<span class="reason">Their work mentions <b>{{ s }}</b></span>{% endfor %}
+          {% if m.shared.is_empty() && m.skills_met.is_empty() %}<span class="secondary">Nothing shared yet</span>{% endif %}
         </span>
       </button>
-      <span class="score" title="Company fit {{ m.a_pct() }} · Founder fit {{ m.b_pct() }}">
-        <span class="bar"><span style="width: {{ m.score_pct() }}%"></span></span>
-        <span class="num">{{ m.score_pct() }}</span>
+      <span class="score-cell" title="Company fit {{ m.a_pct() }}, founder fit {{ m.b_pct() }}">
+        <span class="score">{{ m.score_pct() }}</span>
+        <span class="meta">{% if let Some(st) = stage_of.get(m.founder.founder_id.as_str()) %}{{ st }}{% else %}of 100{% endif %}</span>
       </span>
-      {% if let Some(st) = stage_of.get(m.founder.founder_id.as_str()) %}<span class="stage">{{ st }}</span>{% endif %}
     </li>
   {% endfor %}
   </ol>
 </form>
-<div id="drawer" class="drawer-host" aria-live="polite"></div>
+<div id="drawer" aria-live="polite"></div>
 {% endblock %}

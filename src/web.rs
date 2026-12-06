@@ -44,6 +44,7 @@ pub struct Nav {
     pub demo_mode: bool,
     pub founders: usize,
     pub companies: usize,
+    pub collected: String,
 }
 
 async fn nav(app: &App, active: &'static str) -> Nav {
@@ -55,6 +56,7 @@ async fn nav(app: &App, active: &'static str) -> Nav {
         demo_mode: app.mailer.demo_mode,
         founders: app.pool.founders.len(),
         companies: app.pool.companies.len(),
+        collected: app.pool.collected(),
     }
 }
 
@@ -295,15 +297,51 @@ pub async fn people(State(app): State<Shared>, Query(q): Query<PeopleQuery>) -> 
 
 // ---------- Screen 3: profile ----------
 
+pub struct Cited {
+    pub label: &'static str,
+    pub value: String,
+    pub cite: usize,
+}
+
+impl Cited {
+    pub fn has_cite(&self) -> bool {
+        self.cite > 0
+    }
+}
+
+#[derive(Default)]
+pub struct Sources {
+    pub urls: Vec<String>,
+}
+
+impl Sources {
+    /// 1-based footnote number for a URL; 0 when there is no URL.
+    pub fn cite(&mut self, url: &str) -> usize {
+        let url = url.trim();
+        if url.is_empty() {
+            return 0;
+        }
+        if let Some(i) = self.urls.iter().position(|u| u == url) {
+            return i + 1;
+        }
+        self.urls.push(url.to_string());
+        self.urls.len()
+    }
+}
+
 #[derive(Template)]
 #[template(path = "profile.html")]
 struct ProfileView {
     m: Match,
     rank: usize,
     total: usize,
-    founder_facts: Vec<Fact>,
-    company_facts: Vec<Fact>,
+    shared_rows: Vec<(crate::rank::Shared, Cited)>,
+    founder_rows: Vec<Cited>,
+    company_rows: Vec<Cited>,
+    one_liner_cite: Cited,
+    sources: Vec<String>,
     email: Option<EmailCandidate>,
+    email_cite: Cited,
     has_draft: bool,
 }
 
@@ -313,11 +351,55 @@ pub async fn profile(State(app): State<Shared>, Path(id): Path<String>) -> Respo
     let Some((i, m)) = matches.into_iter().enumerate().find(|(_, m)| m.founder.founder_id == id) else {
         return err("No such founder.");
     };
-    let founder_facts = app.pool.founder_facts(&id).cloned().collect();
-    let company_facts = app.pool.company_facts(&m.company.company_id).cloned().collect();
+    let mut src = Sources::default();
+    let shared_rows = m
+        .shared
+        .iter()
+        .map(|s| (s.clone(), Cited { label: "", value: s.value.clone(), cite: src.cite(&s.source_url) }))
+        .collect();
+    let founder_facts: Vec<Fact> = app.pool.founder_facts(&id).cloned().collect();
+    let founder_rows = founder_facts
+        .iter()
+        .map(|f| Cited { label: label(&f.fact_type), value: f.value.clone(), cite: src.cite(&f.source_url) })
+        .collect();
+    let one_liner_cite = Cited { label: "", value: String::new(), cite: src.cite(&m.company.source_url) };
+    let company_facts: Vec<Fact> = app.pool.company_facts(&m.company.company_id).cloned().collect();
+    let fact_cite = |t: &str, src: &mut Sources| {
+        company_facts.iter().find(|f| f.fact_type == t).map(|f| src.cite(&f.source_url)).unwrap_or(0)
+    };
+    let mut company_rows = Vec::new();
+    for (t, l, v) in [
+        ("sector", "Sector", m.company.sector.clone()),
+        ("stage", "Stage", m.company.stage.clone()),
+        ("founded_year", "Founded", m.company.founded_year.clone()),
+        ("city", "City", m.company.hq_city.clone()),
+    ] {
+        if !v.is_empty() {
+            let c = fact_cite(t, &mut src);
+            company_rows.push(Cited { label: l, value: v, cite: c });
+        }
+    }
+    for f in &company_facts {
+        if !["sector", "stage", "founded_year", "city"].contains(&f.fact_type.as_str()) {
+            company_rows.push(Cited { label: label(&f.fact_type), value: f.value.clone(), cite: src.cite(&f.source_url) });
+        }
+    }
     let email = app.pool.best_email(&id).cloned();
+    let email_cite = Cited { label: "", value: String::new(), cite: email.as_ref().map(|e| src.cite(&e.evidence_url)).unwrap_or(0) };
     let has_draft = app.store.lock().unwrap().draft(&id).is_some();
-    page(ProfileView { m, rank: i + 1, total, founder_facts, company_facts, email, has_draft })
+    page(ProfileView {
+        m,
+        rank: i + 1,
+        total,
+        shared_rows,
+        founder_rows,
+        company_rows,
+        one_liner_cite,
+        sources: src.urls,
+        email,
+        email_cite,
+        has_draft,
+    })
 }
 
 // ---------- Screen 4: review and send ----------
@@ -354,6 +436,7 @@ struct ReviewPage {
 #[template(path = "draft.html")]
 struct DraftPartial {
     v: DraftView,
+    model_ok: bool,
     smtp_ready: bool,
     demo_mode: bool,
     note: String,
@@ -432,7 +515,9 @@ async fn generate_one(app: &App, founder_id: &str, use_model: bool) -> Option<Dr
 pub async fn generate(State(app): State<Shared>, Path(id): Path<String>, Form(g): Form<GenForm>) -> Response {
     let Some(d) = generate_one(&app, &id, g.mode == "model").await else { return err("No such founder.") };
     let v = draft_view(&app, d);
-    page(DraftPartial { v, smtp_ready: app.mailer.smtp_ready(), demo_mode: app.mailer.demo_mode, note: String::new() })
+    page(DraftPartial {
+            v,
+            model_ok: app.llm.available().await, smtp_ready: app.mailer.smtp_ready(), demo_mode: app.mailer.demo_mode, note: String::new() })
 }
 
 pub async fn bulk_draft(State(app): State<Shared>, body: String) -> Response {
@@ -445,8 +530,12 @@ pub async fn bulk_draft(State(app): State<Shared>, body: String) -> Response {
         return Redirect::to("/people").into_response();
     }
     for id in &ids {
-        // Template drafts in bulk keep this fast; the model can redo any one of them on the review screen.
-        generate_one(&app, id, false).await;
+        // Never overwrite a draft the user may have edited; template drafts keep bulk fast,
+        // and the model can rewrite any one of them on the review screen.
+        let exists = app.store.lock().unwrap().draft(id).is_some();
+        if !exists {
+            generate_one(&app, id, false).await;
+        }
     }
     Redirect::to(&format!("/review?f={}", mail::urlencode(&ids[0]))).into_response()
 }
@@ -488,7 +577,9 @@ pub async fn save_draft(State(app): State<Shared>, Path(id): Path<String>, Form(
     let _ = app.store.lock().unwrap().save_draft(&d);
     let d = app.store.lock().unwrap().draft(&id).unwrap_or(d);
     let v = draft_view(&app, d);
-    page(DraftPartial { v, smtp_ready: app.mailer.smtp_ready(), demo_mode: app.mailer.demo_mode, note: "Saved and re-checked.".into() })
+    page(DraftPartial {
+            v,
+            model_ok: app.llm.available().await, smtp_ready: app.mailer.smtp_ready(), demo_mode: app.mailer.demo_mode, note: "Saved and re-checked.".into() })
 }
 
 #[derive(Deserialize)]
@@ -503,6 +594,7 @@ pub async fn send(State(app): State<Shared>, Path(id): Path<String>, Form(f): Fo
     if v.flagged > 0 && f.confirm_flagged.is_none() {
         return page(DraftPartial {
             v,
+            model_ok: app.llm.available().await,
             smtp_ready: app.mailer.smtp_ready(),
             demo_mode: app.mailer.demo_mode,
             note: "Some sentences are not backed by a stored fact. Edit them, or tick the box to confirm they are true.".into(),
@@ -523,7 +615,9 @@ pub async fn send(State(app): State<Shared>, Path(id): Path<String>, Form(f): Fo
     };
     let d = app.store.lock().unwrap().draft(&id).unwrap_or(d);
     let v = draft_view(&app, d);
-    page(DraftPartial { v, smtp_ready: app.mailer.smtp_ready(), demo_mode: app.mailer.demo_mode, note })
+    page(DraftPartial {
+            v,
+            model_ok: app.llm.available().await, smtp_ready: app.mailer.smtp_ready(), demo_mode: app.mailer.demo_mode, note })
 }
 
 // ---------- Screen 5: track ----------
@@ -629,6 +723,16 @@ pub fn label(fact_type: &str) -> &'static str {
         "founded_year" => "Founded",
         "hiring" => "Hiring",
         _ => "Fact",
+    }
+}
+
+pub fn source_label(source: &str) -> &'static str {
+    match source {
+        "cv" => "from CV",
+        "model" => "read by model",
+        "answers" => "your answer",
+        "you" => "added by you",
+        _ => "",
     }
 }
 

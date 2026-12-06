@@ -1,13 +1,13 @@
 {% if n_facts == 0 %}
-<p class="empty">No facts yet. Read a CV or add them by hand.</p>
+<p class="caption-1">Nothing yet. Read a CV or add facts one by one; matching starts once there is at least one.</p>
 {% endif %}
 {% for g in groups %}{% if !g.facts.is_empty() %}
-<div class="chip-group">
+<div class="fact-group">
   <h3>{{ g.label }}</h3>
-  <ul class="chips">
+  <ul class="facts-read">
   {% for f in g.facts %}
-    <li class="chip"><span>{{ f.value }}</span> <span class="src" title="Where this came from">{{ f.source }}</span>
-      <button class="x" hx-post="/facts/{{ f.id }}/delete" hx-target="#chips" hx-swap="innerHTML" aria-label="Remove {{ f.value }}">×</button></li>
+    <li class="fact"><span>{{ f.value }}</span> <span class="src">{{ crate::web::source_label(f.source) }}</span>
+      <button class="x" hx-post="/facts/{{ f.id }}/delete" hx-target="#chips" hx-swap="innerHTML" aria-label="Remove {{ f.value }}"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></li>
   {% endfor %}
   </ul>
 </div>

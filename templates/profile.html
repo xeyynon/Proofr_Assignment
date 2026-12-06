@@ -1,74 +1,70 @@
-<div class="drawer" role="dialog" aria-labelledby="drawer-h">
+<aside class="drawer" role="dialog" aria-modal="false" aria-labelledby="drawer-h">
   <div class="drawer-head">
     <div>
-      <h2 id="drawer-h">{{ m.founder.name }}</h2>
-      <p class="meta">{{ m.founder.role }}, {{ m.company.name }} · ranked {{ rank }} of {{ total }}</p>
+      <h2 id="drawer-h" tabindex="-1">{{ m.founder.name }}</h2>
+      <p class="meta">{{ m.founder.role }}, {{ m.company.name }}. Ranked {{ rank }} of {{ total }}.</p>
     </div>
-    <button class="btn quiet" type="button" onclick="this.closest('.drawer').remove()" aria-label="Close">Close</button>
+    <button class="btn quiet" type="button" data-close-drawer>Close</button>
   </div>
 
   <section>
     <h3>Why this founder</h3>
-    <dl class="scores">
-      <div><dt>Score</dt><dd>{{ m.score_pct() }}</dd></div>
-      <div><dt>Company fit for you</dt><dd>{{ m.a_pct() }}</dd></div>
-      <div><dt>Founder's reason to care</dt><dd>{{ m.b_pct() }}</dd></div>
-    </dl>
-    <ul class="reasons">
-      {% for s in m.shared %}
-      <li>Shared {{ crate::web::cat_label(s.category)|lower }}: <strong>{{ s.value }}</strong> (only {{ s.n }} of {{ total }} founders in the pool) <a href="{{ s.source_url }}" target="_blank" rel="noopener">source</a></li>
+    <p class="working">Score <span class="num">{{ m.score_pct() }}</span> of 100: company fit <span class="num">{{ m.a_pct() }}</span> and the founder's reason to care <span class="num">{{ m.b_pct() }}</span>, combined so that both have to be high.</p>
+    <ul class="plain-list">
+      {% for (s, c) in shared_rows %}
+      <li>{{ s.lead() }} <b>{{ s.value }}</b>{% if !s.tail().is_empty() %} {{ s.tail() }}{% endif %}{% if c.has_cite() %}<sup class="cite"><a href="#src-{{ c.cite }}">{{ c.cite }}</a></sup>{% endif %}. <span class="secondary">{{ s.n }} of {{ total }} founders share it.</span></li>
       {% endfor %}
-      {% for s in m.skills_met %}<li>You work with <strong>{{ s }}</strong>, which their company's description mentions</li>{% endfor %}
+      {% for s in m.skills_met %}<li>{{ m.company.name }}'s description mentions <b>{{ s }}</b>, which is on your list.</li>{% endfor %}
       {% for n in m.fit_notes %}<li>{{ n }}</li>{% endfor %}
-      {% if m.shared.is_empty() && m.skills_met.is_empty() && m.fit_notes.is_empty() %}<li class="muted">Nothing in common found yet.</li>{% endif %}
+      {% if m.shared.is_empty() && m.skills_met.is_empty() && m.fit_notes.is_empty() %}<li class="secondary">Nothing in common found yet.</li>{% endif %}
     </ul>
   </section>
 
   <section>
     <h3>Background</h3>
-    {% if founder_facts.is_empty() %}<p class="muted">No sourced facts about this founder yet.</p>{% endif %}
-    <ul class="facts">
-      {% for f in founder_facts %}
-      <li><span class="k">{{ crate::web::label(f.fact_type) }}</span> {{ f.value }} <a href="{{ f.source_url }}" target="_blank" rel="noopener">{{ crate::web::host(f.source_url) }}</a></li>
-      {% endfor %}
-    </ul>
+    {% if founder_rows.is_empty() %}<p class="secondary">No sourced facts about this founder yet.</p>{% else %}
+    <dl class="kv">
+      {% for r in founder_rows %}<dt>{{ r.label }}</dt><dd>{{ r.value }}{% if r.has_cite() %}<sup class="cite"><a href="#src-{{ r.cite }}">{{ r.cite }}</a></sup>{% endif %}</dd>{% endfor %}
+    </dl>{% endif %}
   </section>
 
-  <section class="company">
+  <section>
     <h3>{{ m.company.name }}</h3>
-    {% if !m.company.one_liner.is_empty() %}<p>{{ m.company.one_liner }}</p>{% endif %}
+    {% if !m.company.one_liner.is_empty() %}<p>{{ m.company.one_liner }}{% if one_liner_cite.has_cite() %}<sup class="cite"><a href="#src-{{ one_liner_cite.cite }}">{{ one_liner_cite.cite }}</a></sup>{% endif %}</p>{% endif %}
     <dl class="kv">
-      {% if !m.company.sector.is_empty() %}<div><dt>Sector</dt><dd>{{ m.company.sector }}</dd></div>{% endif %}
-      {% if !m.company.stage.is_empty() %}<div><dt>Stage</dt><dd>{{ m.company.stage }}</dd></div>{% endif %}
-      {% if !m.company.founded_year.is_empty() %}<div><dt>Founded</dt><dd>{{ m.company.founded_year }}</dd></div>{% endif %}
-      {% if !m.company.hq_city.is_empty() %}<div><dt>City</dt><dd>{{ m.company.hq_city }}</dd></div>{% endif %}
-      <div><dt>Website</dt><dd><a href="{{ m.company.website }}" target="_blank" rel="noopener">{{ crate::web::host(m.company.website) }}</a></dd></div>
-      {% if !m.company.careers_url.is_empty() %}<div><dt>Careers</dt><dd><a href="{{ m.company.careers_url }}" target="_blank" rel="noopener">open roles</a></dd></div>{% endif %}
+      {% for r in company_rows %}<dt>{{ r.label }}</dt><dd>{{ r.value }}{% if r.has_cite() %}<sup class="cite"><a href="#src-{{ r.cite }}">{{ r.cite }}</a></sup>{% endif %}</dd>{% endfor %}
+      <dt>Website</dt><dd><a href="{{ m.company.website }}" target="_blank" rel="noopener">{{ crate::web::host(m.company.website) }}</a></dd>
+      {% if !m.company.careers_url.is_empty() %}<dt>Careers</dt><dd><a href="{{ m.company.careers_url }}" target="_blank" rel="noopener">Open roles</a></dd>{% endif %}
     </dl>
-    {% if !m.company.why_join.is_empty() %}<p class="muted">Why join: {{ m.company.why_join }}</p>{% endif %}
-    <ul class="facts">
-      {% for f in company_facts %}
-      <li><span class="k">{{ crate::web::label(f.fact_type) }}</span> {{ f.value }} <a href="{{ f.source_url }}" target="_blank" rel="noopener">{{ crate::web::host(f.source_url) }}</a></li>
-      {% endfor %}
-    </ul>
+    {% if !m.company.why_join.is_empty() %}<p class="secondary">Why you might join: {{ m.company.why_join }}</p>{% endif %}
   </section>
 
   <section>
     <h3>Email</h3>
     {% if let Some(e) = email %}
-      <p><code>{{ e.address }}</code> · found: {{ e.method }}{% if !e.smtp_status.is_empty() %} · check: {{ e.smtp_status }}{% endif %}{% if !e.evidence_url.is_empty() %} · <a href="{{ e.evidence_url }}" target="_blank" rel="noopener">where</a>{% endif %}</p>
+      <p><code>{{ e.address }}</code>{% if email_cite.has_cite() %}<sup class="cite"><a href="#src-{{ email_cite.cite }}">{{ email_cite.cite }}</a></sup>{% endif %}<br><span class="secondary">Found by: {{ e.method }}. Check: {% if e.smtp_status.is_empty() %}not checked{% else %}{{ e.smtp_status }}{% endif %}.</span></p>
     {% else %}
-      <p class="muted">No address found yet. You can still draft; the test send goes to you.</p>
+      <p class="secondary">No address found yet. You can still draft; the test send goes to you.</p>
     {% endif %}
   </section>
 
-  <div class="drawer-actions">
-    <form hx-post="/drafts/{{ m.founder.founder_id }}/generate" hx-target="#drawer-draft" hx-swap="innerHTML" hx-indicator="#gen-ind">
-      <input type="hidden" name="mode" value="template">
-      <button class="btn primary" type="submit">{% if has_draft %}Redraft{% else %}Draft email{% endif %}</button>
-      <a class="btn" href="/review?f={{ m.founder.founder_id }}">Open in review</a>
-      <span id="gen-ind" class="htmx-indicator muted">Drafting…</span>
+  {% if !sources.is_empty() %}
+  <section>
+    <h3>Sources</h3>
+    <ol class="sources">
+      {% for u in sources %}<li id="src-{{ loop.index }}"><a href="{{ u }}" target="_blank" rel="noopener">{{ u }}</a></li>{% endfor %}
+    </ol>
+  </section>
+  {% endif %}
+
+  <div class="drawer-actions row">
+    {% if has_draft %}
+    <a class="btn primary" href="/review?f={{ m.founder.founder_id }}">Open the draft</a>
+    {% else %}
+    <form action="/drafts/bulk" method="post">
+      <input type="hidden" name="f" value="{{ m.founder.founder_id }}">
+      <button class="btn primary" type="submit">Draft an email</button>
     </form>
-    <div id="drawer-draft"></div>
+    {% endif %}
   </div>
-</div>
+</aside>

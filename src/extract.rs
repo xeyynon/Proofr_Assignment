@@ -45,7 +45,7 @@ pub fn basics(cv: &str) -> Basics {
 pub fn rules(cv: &str, pool: &Pool) -> Vec<Extracted> {
     let text = norm(cv);
     let mut out: Vec<Extracted> = Vec::new();
-    let mut push = |t: &str, v: &str, out: &mut Vec<Extracted>| {
+    let push = |t: &str, v: &str, out: &mut Vec<Extracted>| {
         let cat = category(t).unwrap_or(t);
         let key = canonical(cat, v);
         if !out.iter().any(|e| category(&e.fact_type).unwrap_or(&e.fact_type) == cat && canonical(cat, &e.value) == key) {

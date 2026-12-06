@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Review and send · Founder outreach{% endblock %}
+{% block title %}Review and send | Founder outreach{% endblock %}
 {% block main %}
 <div class="page-head">
   <h1>Review and send</h1>
-  <p class="lede">Every draft is built from stored facts. Sentences that no fact supports are flagged. {% if nav.demo_mode %}Demo mode is on, so sending goes only to your own address.{% endif %}</p>
+  <p class="lede">Every draft is built from stored facts, and any sentence no fact supports is flagged before you send.</p>
 </div>
 {% if queue.is_empty() %}
-<p class="empty">No drafts yet. <a href="/people">Pick founders on the People screen</a> and draft emails.</p>
+<div class="empty"><h2>No drafts yet</h2><p class="secondary">Select founders on the People screen and draft their emails.</p><a class="btn primary" href="/people">Choose founders</a></div>
 {% else %}
 <div class="review">
   <nav class="queue" aria-label="Drafts">
@@ -24,6 +24,7 @@
       {% let smtp = smtp_ready %}
       {% let demo = nav.demo_mode %}
       {% let note = "" %}
+      {% let model_ok = nav.model_ok %}
       {% include "draft_inner.html" %}
     {% endif %}
   </section>

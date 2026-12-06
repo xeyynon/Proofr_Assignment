@@ -1,43 +1,45 @@
 <div class="draft" id="draft-{{ v.d.founder_id }}">
   <div class="draft-head">
-    <div>
-      <h2>To {{ v.founder_name }}, {{ v.company }}</h2>
-      <p class="meta">Address: {% if v.to.is_empty() %}none found{% else %}<code>{{ v.to }}</code> ({{ v.to_status }}){% endif %} · Drafted by: {{ v.d.mode }}{% if !v.stage.is_empty() %} · Stage: {{ v.stage }}{% endif %}</p>
-      <p class="meta">A send goes to: <strong>{% if v.sends_to.is_empty() %}nobody yet (add your email on Background){% else %}{{ v.sends_to }}{% endif %}</strong>{% if demo %} (demo mode){% endif %}</p>
-    </div>
+    <h2>To {{ v.founder_name }}, {{ v.company }}</h2>
+    <p class="meta">Their address: {% if v.to.is_empty() %}none found{% else %}<code>{{ v.to }}</code> ({{ v.to_status }}){% endif %}. Written by: {{ v.d.mode }}.{% if !v.stage.is_empty() %} Stage: {{ v.stage }}.{% endif %}</p>
   </div>
   {% if !note.is_empty() %}<p class="notice" role="status">{{ note|safe }}</p>{% endif %}
   <div class="draft-grid">
-    <form class="draft-form" hx-post="/drafts/{{ v.d.founder_id }}/save" hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML">
+    <form class="letter" hx-post="/drafts/{{ v.d.founder_id }}/save" hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML">
       <label class="field">Subject <input name="subject" value="{{ v.d.subject }}"></label>
-      <label class="field">Body <textarea name="body" rows="14">{{ v.d.body }}</textarea></label>
+      <label class="field">Email <textarea name="body" rows="14">{{ v.d.body }}</textarea></label>
       <div class="row">
-        <button class="btn" type="submit">Save and re-check</button>
-        <button class="btn" type="button" hx-post="/drafts/{{ v.d.founder_id }}/generate" hx-vals='{"mode":"template"}' hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML">Rebuild from facts</button>
-        <button class="btn" type="button" hx-post="/drafts/{{ v.d.founder_id }}/generate" hx-vals='{"mode":"model"}' hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML" hx-indicator="#ind-{{ v.d.founder_id }}">Rewrite with model</button>
-        <span id="ind-{{ v.d.founder_id }}" class="htmx-indicator muted">Writing with the local model, this can take a minute…</span>
+        <button class="btn" type="submit">Save and check again</button>
+        <button class="btn" type="button" hx-post="/drafts/{{ v.d.founder_id }}/generate" hx-vals='{"mode":"model"}' hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML" {% if !model_ok %}disabled title="No model is running, so only the fact template is available"{% endif %}>Rewrite with the model</button>
+        <button class="btn quiet" type="button" hx-post="/drafts/{{ v.d.founder_id }}/generate" hx-vals='{"mode":"template"}' hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML">Start again from facts</button>
       </div>
+      {% if !model_ok %}<p class="caption-1">Rewrite with the model is off because no model is running here.</p>{% endif %}
+      <p class="caption-1 htmx-indicator">The local model is writing; this takes up to a minute on a CPU.</p>
     </form>
-    <aside class="facts-used" aria-label="Fact check">
-      <h3>Fact check</h3>
-      {% if v.flagged == 0 %}<p class="ok-line">Every sentence is backed by a stored fact.</p>{% else %}<p class="warn-line">{{ v.flagged }} sentence(s) not backed by a stored fact.</p>{% endif %}
+    <aside class="margin" aria-labelledby="fc-{{ v.d.founder_id }}">
+      <h3 id="fc-{{ v.d.founder_id }}">Fact check</h3>
+      {% if v.flagged == 0 %}
+      <p class="verdict ok"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>Every sentence rests on a stored fact</p>
+      {% else %}
+      <p class="verdict warn"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z M8 6.5v3.2 M8 11.6v.1"/></svg>{{ v.flagged }} sentence{% if v.flagged != 1 %}s{% endif %} not backed by a fact</p>
+      {% endif %}
       <ol class="claims">
         {% for c in v.d.claims %}
         <li class="{{ crate::web::claim_class(c) }}">
-          <span class="mark" aria-hidden="true">{% if c.supported %}✓{% else %}!{% endif %}</span>
-          <span class="sr-only">{% if c.supported %}Supported:{% else %}Not supported:{% endif %}</span>
+          <span class="mark">{% if c.supported %}<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg><span class="sr-only">Backed:</span>{% else %}<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z M8 6.5v3.2 M8 11.6v.1"/></svg><span class="sr-only">Not backed:</span>{% endif %}</span>
           <span class="text">{{ c.text }}</span>
-          {% if !c.unsupported.is_empty() %}<span class="why">No fact for: {{ c.unsupported.join(", ") }}</span>{% endif %}
-          {% if !c.basis.is_empty() %}<span class="why">From: {{ c.basis.join("; ") }}</span>{% endif %}
+          {% if !c.unsupported.is_empty() %}<span class="missing">No fact for: {{ c.unsupported.join(", ") }}</span>{% endif %}
+          {% if !c.basis.is_empty() %}<span class="basis">From {{ c.basis.join("; ") }}</span>{% endif %}
         </li>
         {% endfor %}
       </ol>
     </aside>
   </div>
   <form class="send-row" hx-post="/drafts/{{ v.d.founder_id }}/send" hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML">
+    <span class="caption-1">Sends to <strong>{% if v.sends_to.is_empty() %}nobody yet: add your email on Background{% else %}{{ v.sends_to }}{% endif %}</strong>{% if demo %}, never to the founder (demo mode){% endif %}</span>
     {% if v.flagged > 0 %}
-    <label class="check"><input type="checkbox" name="confirm_flagged"> I checked the flagged sentences and they are true</label>
+    <label class="check"><input type="checkbox" name="confirm_flagged"> The flagged sentences are true</label>
     {% endif %}
-    <button class="btn primary" type="submit">{% if smtp %}Send test to me{% else %}Send test to me (opens your mail app){% endif %}</button>
+    <button class="btn primary" type="submit">{% if smtp %}Send test to me{% else %}Open test email to me{% endif %}</button>
   </form>
 </div>

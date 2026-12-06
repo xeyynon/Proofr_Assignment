@@ -1,45 +1,49 @@
 {% extends "base.html" %}
-{% block title %}Your background · Founder outreach{% endblock %}
+{% block title %}Background | Founder outreach{% endblock %}
 {% block main %}
 <div class="page-head">
   <h1>Your background</h1>
-  <p class="lede">Add your CV and a few answers. The tool reads out the facts it will match on; you check them.</p>
+  <p class="lede">Add your CV and answer three questions. The tool reads out the facts it will match founders on, and only those facts can appear in an email.</p>
 </div>
 {% if !msg.is_empty() %}<p class="notice" role="status">{{ msg }}</p>{% endif %}
 <div class="two-col">
   <section>
-    <form class="card" action="/background/cv" method="post" enctype="multipart/form-data">
+    <form class="panel" action="/background/cv" method="post" enctype="multipart/form-data">
       <h2>CV</h2>
-      <label class="field">PDF (text-based, up to 5 MB)
+      <label class="field">CV as PDF
+        <span class="hint">Text-based PDF, up to 5 MB. Scans cannot be read.</span>
         <input type="file" name="cv" accept=".pdf,.txt,application/pdf,text/plain">
       </label>
       <label class="field">Or paste your profile text
         <textarea name="cv_text" rows="5" placeholder="Education, work, projects, skills"></textarea>
       </label>
-      {% if p.cv_chars > 0 %}<p class="muted">A CV is stored ({{ p.cv_chars }} characters). Uploading again replaces the facts read from it.</p>{% endif %}
-      <button class="btn primary" type="submit">Read my CV</button>
+      {% if p.cv_chars > 0 %}<p class="caption-1">A CV is stored ({{ p.cv_chars }} characters). Reading a new one replaces the facts taken from the old one.</p>{% endif %}
+      <button class="btn {% if n_facts == 0 %}primary{% endif %}" type="submit">Read my CV</button>
     </form>
 
-    <form class="card" action="/background/profile" method="post">
+    <form class="panel" action="/background/profile" method="post">
       <h2>About you</h2>
       <div class="grid2">
         <label class="field">Name <input name="name" value="{{ p.name }}" autocomplete="name"></label>
-        <label class="field">Your email (test sends go here) <input name="email" type="email" value="{{ p.email }}" autocomplete="email"></label>
+        <label class="field">Your email <span class="hint">Test sends go here</span><input name="email" type="email" value="{{ p.email }}" autocomplete="email" inputmode="email"></label>
       </div>
       <label class="field">One line about you
-        <input name="headline" value="{{ p.headline }}" placeholder="a final-year CS student who has shipped two Rust services">
+        <span class="hint">Used as written in every email</span>
+        <input name="headline" value="{{ p.headline }}" placeholder="a final-year CS student who builds backend services in Rust">
       </label>
       <label class="field">What you are asking for
-        <input name="ask" value="{{ p.ask }}" placeholder="a 15-minute call about an internship on the backend team">
+        <input name="ask" value="{{ p.ask }}" placeholder="a 15-minute call about a backend internship">
       </label>
       <h3>Three questions</h3>
-      <label class="field">Where is your hometown, and where did you go to school?
-        <input name="hometown" value="{{ p.hometown }}" placeholder="Shillong">
+      <label class="field">Your hometown
+        <input name="hometown" value="{{ p.hometown }}" placeholder="Lucknow">
       </label>
-      <label class="field">What do you spend real time on? (comma separated)
+      <label class="field">What do you spend real time on?
+        <span class="hint">Separate with commas</span>
         <input name="time_on" value="{{ p.time_on }}" placeholder="open-source compilers, chess">
       </label>
-      <label class="field">Anything else you are into? (comma separated)
+      <label class="field">Anything else you are into?
+        <span class="hint">Separate with commas</span>
         <input name="other" value="{{ p.other }}" placeholder="trail running, Carnatic music">
       </label>
       <h3>What you want in a startup</h3>
@@ -49,20 +53,20 @@
         <label class="field">Cities <input name="cities" value="{{ p.cities }}" placeholder="Bangalore, Mumbai"></label>
         <label class="check"><input type="checkbox" name="remote" {% if p.remote %}checked{% endif %}> Remote is fine</label>
       </div>
-      <button class="btn primary" type="submit">Save</button>
+      <button class="btn" type="submit">Save answers</button>
     </form>
 
-    <form class="danger-zone" action="/data/delete" method="post">
-      <button class="btn link-danger" type="submit">Delete all my data from this server</button>
+    <form action="/data/delete" method="post">
+      <button class="textlink warn" type="submit">Delete my CV, facts, drafts and tracking from this server</button>
     </form>
   </section>
 
-  <aside class="card sticky" aria-labelledby="read-h">
+  <aside class="panel sticky" aria-labelledby="read-h">
     <h2 id="read-h">What we read</h2>
-    <p class="muted">Remove anything wrong and add what is missing. Only these facts are used for matching and emails.</p>
-    <div id="chips">{% include "chips.html" %}</div>
+    <p class="caption-1">Remove anything wrong and add what is missing.</p>
+    <div id="chips" aria-live="polite">{% include "chips.html" %}</div>
     <form class="add-fact" hx-post="/facts" hx-target="#chips" hx-swap="innerHTML" hx-on::after-request="this.reset()">
-      <select name="fact_type" aria-label="Fact type">
+      <select name="fact_type" aria-label="Kind of fact">
         <option value="school">Education</option>
         <option value="past_company">Company</option>
         <option value="skill">Skill</option>
@@ -70,10 +74,10 @@
         <option value="hometown">Hometown</option>
         <option value="interest">Interest</option>
       </select>
-      <input name="value" required placeholder="Add a fact" aria-label="Fact value">
-      <button class="btn" type="submit">Add</button>
+      <input name="value" required placeholder="IIT Kanpur" aria-label="Fact">
+      <button class="btn" type="submit">Add fact</button>
     </form>
-    <a class="btn primary wide" href="/people">See ranked founders</a>
+    {% if n_facts > 0 %}<a class="btn primary wide" href="/people">See founders ranked for me</a>{% endif %}
   </aside>
 </div>
 {% endblock %}

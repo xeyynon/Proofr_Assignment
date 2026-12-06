@@ -2,30 +2,41 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>{% block title %}Founder outreach{% endblock %}</title>
+<script>try{var t=localStorage.getItem("fo:theme:v1");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d1d1b" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/tokens.css">
 <link rel="stylesheet" href="/static/app.css">
 <script src="/static/htmx.min.js" defer></script>
+<script src="/static/app.js" defer></script>
 </head>
 <body>
 <header class="appbar">
   <a class="brand" href="/background">Founder outreach</a>
   <nav class="steps" aria-label="Steps">
-    <a href="/background" {% if nav.active == "background" %}aria-current="page"{% endif %}><span class="num">1</span> Background</a>
-    <a href="/people" {% if nav.active == "people" %}aria-current="page"{% endif %}><span class="num">2</span> People</a>
-    <a href="/review" {% if nav.active == "review" %}aria-current="page"{% endif %}><span class="num">3</span> Review and send</a>
-    <a href="/track" {% if nav.active == "track" %}aria-current="page"{% endif %}><span class="num">4</span> Track</a>
+    <a href="/background" {% if nav.active == "background" %}aria-current="page"{% endif %}><span class="step-n">1</span> Background</a>
+    <a href="/people" {% if nav.active == "people" %}aria-current="page"{% endif %}><span class="step-n">2</span> People</a>
+    <a href="/review" {% if nav.active == "review" %}aria-current="page"{% endif %}><span class="step-n">3</span> Review and send</a>
+    <a href="/track" {% if nav.active == "track" %}aria-current="page"{% endif %}><span class="step-n">4</span> Track</a>
   </nav>
-  <div class="status">
-    <span title="Language model used for reading CVs and drafting">Model: {{ nav.model }}</span>
-    {% if nav.demo_mode %}<span class="demo" title="Every email goes to your own address, enforced on the server">Demo mode: emails go only to you</span>{% endif %}
+  <div class="status caption-1">
+    <span title="The language model used for reading CVs and writing drafts">Model: {{ nav.model }}</span>
+    {% if nav.demo_mode %}<span class="demo" title="Enforced on the server: every email goes to your own address">Demo mode: emails go only to you</span>{% endif %}
+    <label class="theme">Theme
+      <select id="theme" aria-label="Theme">
+        <option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option>
+      </select>
+    </label>
   </div>
 </header>
 <main>
 {% block main %}{% endblock %}
 </main>
-<footer class="foot">
-  Pool: {{ nav.companies }} startups, {{ nav.founders }} founders, every fact linked to its source. Nothing is sent to founders.
+<footer class="foot caption-1">
+  {{ nav.companies }} startups and {{ nav.founders }} founders, each fact linked to the page it came from{% if !nav.collected.is_empty() %}, collected {{ nav.collected }}{% endif %}. Nothing is ever sent to a founder.
 </footer>
 </body>
 </html>

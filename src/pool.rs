@@ -27,6 +27,8 @@ pub struct Company {
     pub why_join: String,
     #[serde(default)]
     pub source_url: String,
+    #[serde(default)]
+    pub retrieved_at: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -154,6 +156,11 @@ impl Pool {
             .iter()
             .filter(|e| e.founder_id == founder_id)
             .min_by_key(|e| (rank(e), if e.method == "published" { 0 } else { 1 }))
+    }
+
+    /// Latest collection date across companies, for the freshness line (UI-08).
+    pub fn collected(&self) -> String {
+        self.companies.iter().map(|c| c.retrieved_at.clone()).max().unwrap_or_default()
     }
 
     pub fn n_founders(&self) -> usize {

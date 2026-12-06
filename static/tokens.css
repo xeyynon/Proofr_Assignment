@@ -1,0 +1,106 @@
+/* Design tokens. Two layers (UI-120): raw palette -> semantic roles. Components use only roles.
+   Roles and "never for" notes: MD/design_system.md. Contrast: python -I MD/assets/contrast.py */
+:root {
+  /* raw: warm paper + ink (light) */
+  --paper-0: #ffffff;
+  --paper-50: #f7f6f2;
+  --paper-100: #efede7;
+  --paper-200: #e2dfd6;
+  --ink-400: #858279;
+  --ink-600: #5a5852;
+  --ink-900: #1d1c19;
+  --blue-600: #1f4fbf;
+  --blue-700: #1a43a3;
+  --green-700: #1d6b3a;
+  --rust-700: #9a3412;
+  /* raw: charcoal (dark) */
+  --char-950: #151514;
+  --char-900: #1d1d1b;
+  --char-850: #262624;
+  --char-700: #3a3936;
+  --char-500: #74726c;
+  --char-300: #a9a7a0;
+  --char-100: #ecebe6;
+  --blue-300: #93b1ff;
+  --blue-200: #b5caff;
+  --green-300: #7fd19b;
+  --rust-300: #f5a37a;
+  --black-a12: rgb(0 0 0 / 0.12);
+  --black-a40: rgb(0 0 0 / 0.4);
+}
+
+:root {
+  color-scheme: light;
+  --surface-page: var(--paper-50);
+  --surface-card: var(--paper-0);
+  --surface-sunk: var(--paper-100);
+  --surface-input: var(--paper-0);
+  --text-primary: var(--ink-900);
+  --text-secondary: var(--ink-600);
+  --border-subtle: var(--paper-200);
+  --field-line: var(--ink-400);
+  --action-primary: var(--blue-600);
+  --action-primary-hover: var(--blue-700);
+  --on-action: var(--paper-0);
+  --link: var(--blue-600);
+  --focus-ring: var(--blue-600);
+  --status-ok-ink: var(--green-700);
+  --status-warn-ink: var(--rust-700);
+  --shadow-overlay: 0 0 0 1px var(--border-subtle), -12px 0 32px var(--black-a12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --surface-page: var(--char-950);
+    --surface-card: var(--char-900);
+    --surface-sunk: var(--char-850);
+    --surface-input: var(--char-950);
+    --text-primary: var(--char-100);
+    --text-secondary: var(--char-300);
+    --border-subtle: var(--char-700);
+    --field-line: var(--char-500);
+    --action-primary: var(--blue-300);
+    --action-primary-hover: var(--blue-200);
+    --on-action: var(--char-950);
+    --link: var(--blue-300);
+    --focus-ring: var(--blue-300);
+    --status-ok-ink: var(--green-300);
+    --status-warn-ink: var(--rust-300);
+    --shadow-overlay: 0 0 0 1px var(--border-subtle), -12px 0 32px var(--black-a40);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface-page: var(--char-950);
+  --surface-card: var(--char-900);
+  --surface-sunk: var(--char-850);
+  --surface-input: var(--char-950);
+  --text-primary: var(--char-100);
+  --text-secondary: var(--char-300);
+  --border-subtle: var(--char-700);
+  --field-line: var(--char-500);
+  --action-primary: var(--blue-300);
+  --action-primary-hover: var(--blue-200);
+  --on-action: var(--char-950);
+  --link: var(--blue-300);
+  --focus-ring: var(--blue-300);
+  --status-ok-ink: var(--green-300);
+  --status-warn-ink: var(--rust-300);
+  --shadow-overlay: 0 0 0 1px var(--border-subtle), -12px 0 32px var(--black-a40);
+}
+
+:root {
+  /* type (UI-41): system UI face costs 0 bytes (frugality); the letter is set in a system serif */
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --font-letter: "Iowan Old Style", Charter, "Bitstream Charter", Georgia, "Noto Serif", serif;
+  --font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  /* spacing (UI-46) */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+  /* radius (UI-45): precision tool, 4-6px */
+  --radius-sm: 4px; --radius: 6px;
+  /* z (UI-140) */
+  --z-sticky: 10; --z-drawer: 20;
+  /* motion */
+  --dur-quick: 120ms; --ease-out: cubic-bezier(.2, .7, .2, 1);
+}

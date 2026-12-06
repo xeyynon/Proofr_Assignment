@@ -21,6 +21,26 @@ pub struct Shared {
     pub source_url: String,
 }
 
+impl Shared {
+    /// Reason phrase around the value, e.g. ("Worked at", "too").
+    pub fn lead(&self) -> &'static str {
+        match self.category.as_str() {
+            "school" => "Studied at",
+            "past_company" => "Worked at",
+            "place" => "Both linked to",
+            "interest" => "Also into",
+            "skill" => "Also works with",
+            _ => "Shares",
+        }
+    }
+    pub fn tail(&self) -> &'static str {
+        match self.category.as_str() {
+            "school" | "past_company" => "too",
+            _ => "",
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Match {
     pub founder: Founder,

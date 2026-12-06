@@ -95,6 +95,15 @@ fn join_and(items: &[&str]) -> String {
     }
 }
 
+fn word(fact_type: &str) -> &str {
+    match fact_type {
+        "past_company" => "company",
+        "founded_year" => "founding year",
+        "place" => "place",
+        other => other,
+    }
+}
+
 /// Everything the email is allowed to state, as (label, value) pairs.
 pub fn allowed_facts(m: &Match, profile: &Profile, user_facts: &[UserFact], pool: &Pool) -> Vec<(String, String)> {
     let mut f = vec![
@@ -109,19 +118,19 @@ pub fn allowed_facts(m: &Match, profile: &Profile, user_facts: &[UserFact], pool
         ("your ask".to_string(), profile.ask.clone()),
     ];
     for s in &m.shared {
-        f.push((format!("shared {}", s.category), s.value.clone()));
+        f.push((format!("shared {}", word(&s.category)), s.value.clone()));
     }
     for s in &m.skills_met {
         f.push(("your skill the company needs".into(), s.clone()));
     }
     for uf in user_facts {
-        f.push((format!("your {}", uf.fact_type), uf.value.clone()));
+        f.push((format!("your {}", word(&uf.fact_type)), uf.value.clone()));
     }
     for ff in pool.founder_facts(&m.founder.founder_id) {
-        f.push((format!("founder {}", ff.fact_type), ff.value.clone()));
+        f.push((format!("founder's {}", word(&ff.fact_type)), ff.value.clone()));
     }
     for cf in pool.company_facts(&m.company.company_id) {
-        f.push((format!("company {}", cf.fact_type), cf.value.clone()));
+        f.push((format!("company {}", word(&cf.fact_type)), cf.value.clone()));
     }
     f.retain(|(_, v)| !v.trim().is_empty());
     f
