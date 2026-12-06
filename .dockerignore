@@ -1,0 +1,6 @@
+target/
+MD/
+.env
+.git/
+.playwright-mcp/
+data/*.db*

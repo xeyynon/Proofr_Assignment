@@ -1,0 +1,35 @@
+# docker compose up --build   ->  http://localhost:8080
+# The app works at once in template mode; the model download runs in the background
+# and model features switch on when it finishes.
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      OLLAMA_URL: http://ollama:11434
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - app-state:/app/state
+    depends_on:
+      - ollama
+
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama:/root/.ollama
+
+  # One-shot: pulls the model into the shared volume, then exits.
+  model-pull:
+    image: ollama/ollama:latest
+    environment:
+      OLLAMA_HOST: ollama:11434
+    entrypoint: ["/bin/sh", "-c", "sleep 3 && ollama pull ${OLLAMA_MODEL:-qwen3.5:4b}"]
+    depends_on:
+      - ollama
+
+volumes:
+  app-state:
+  ollama:
