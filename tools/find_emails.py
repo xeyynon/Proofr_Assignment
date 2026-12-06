@@ -47,13 +47,19 @@ def candidates(full_name: str, domain: str) -> list[str]:
     return out[:6]
 
 
-def mx_lookup(domain: str) -> list[str]:
+def mx_lookup(domain: str) -> list[str] | None:
+    """MX hosts by preference; [] when the domain has none; None when the lookup itself failed."""
     url = f"https://dns.google/resolve?name={domain}&type=MX"
-    try:
-        with urllib.request.urlopen(url, timeout=10) as r:
-            data = json.load(r)
-    except Exception:
-        return []
+    data = None
+    for attempt in range(3):  # flaky networks: a failed lookup is not "no MX"
+        try:
+            with urllib.request.urlopen(url, timeout=10) as r:
+                data = json.load(r)
+            break
+        except Exception:
+            time.sleep(2 * (attempt + 1))
+    if data is None:
+        return None
     answers = [a["data"].split() for a in data.get("Answer", []) if a.get("type") == 15]
     answers.sort(key=lambda a: int(a[0]))
     return [a[1].rstrip(".") for a in answers if len(a) == 2]
@@ -129,6 +135,10 @@ def main() -> int:
             mx_cache[domain] = mx_lookup(domain)
         mx = mx_cache[domain]
         cands = candidates(f["name"], domain)
+        if mx is None:
+            stats["unknown"] += 1
+            notes[domain] = "MX lookup failed (network)"
+            continue
         if not mx or not cands:
             stats["invalid_or_none"] += 1
             notes[domain] = "no MX record"
