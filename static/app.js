@@ -8,7 +8,28 @@
     else root.removeAttribute("data-theme");
   }
 
+  // Left rail: collapse to step numbers only, remembered per browser.
+  var NAV = "fo:nav:v1";
+  function syncToggle(btn) {
+    var rail = document.documentElement.getAttribute("data-nav") === "rail";
+    btn.setAttribute("aria-expanded", rail ? "false" : "true");
+    var label = rail ? "Show the menu" : "Hide the menu";
+    btn.setAttribute("aria-label", label);
+    btn.setAttribute("title", label);
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
+    var tog = document.getElementById("side-toggle");
+    if (tog) {
+      syncToggle(tog);
+      tog.addEventListener("click", function () {
+        var root = document.documentElement;
+        var rail = root.getAttribute("data-nav") === "rail";
+        if (rail) root.removeAttribute("data-nav"); else root.setAttribute("data-nav", "rail");
+        try { localStorage.setItem(NAV, rail ? "open" : "rail"); } catch (e) {}
+        syncToggle(tog);
+      });
+    }
     var sel = document.getElementById("theme");
     if (sel) {
       try { sel.value = localStorage.getItem(KEY) || "auto"; } catch (e) {}

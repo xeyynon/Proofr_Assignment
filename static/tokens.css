@@ -1,28 +1,33 @@
 /* Design tokens. Two layers (UI-120): raw palette -> semantic roles. Components use only roles.
+   Look (2026-12-06, owner's pick): C "Signboard" for the page, B "Shortlist" for the step rail and selection.
    Roles and "never for" notes: MD/design_system.md. Contrast: python -I MD/assets/contrast.py */
 :root {
-  /* raw: warm paper + ink (light) */
-  --paper-0: #ffffff;
-  --paper-50: #f7f6f2;
-  --paper-100: #efede7;
-  --paper-200: #e2dfd6;
-  --ink-400: #858279;
-  --ink-600: #5a5852;
-  --ink-900: #1d1c19;
-  --blue-600: #1f4fbf;
-  --blue-700: #1a43a3;
+  /* raw: whitewash, soot, marigold (light) */
+  --wall-0: #ffffff;
+  --wall-50: #f1f0ec;
+  --wall-100: #e6e4de;
+  --wall-200: #d8d5cd;
+  --soot-400: #7f7c74;
+  --soot-600: #524f49;
+  --soot-900: #1a1917;
+  --marigold-400: #f5b223;
+  --marigold-500: #e59f0c;
+  --blue-700: #1e4cb8;
+  --peacock-700: #0a6672;
   --green-700: #1d6b3a;
-  --rust-700: #9a3412;
-  /* raw: charcoal (dark) */
-  --char-950: #151514;
-  --char-900: #1d1d1b;
-  --char-850: #262624;
-  --char-700: #3a3936;
-  --char-500: #74726c;
-  --char-300: #a9a7a0;
-  --char-100: #ecebe6;
-  --blue-300: #93b1ff;
-  --blue-200: #b5caff;
+  --rust-700: #a3360f;
+  /* raw: night (dark) */
+  --night-950: #151514;
+  --night-900: #1f1f1d;
+  --night-850: #2a2a27;
+  --night-700: #3c3b37;
+  --night-500: #7a7871;
+  --night-300: #b0aea7;
+  --night-100: #efeeea;
+  --marigold-300: #e9b949;
+  --marigold-200: #f0cb72;
+  --blue-300: #9fb6ff;
+  --peacock-300: #6cc8d3;
   --green-300: #7fd19b;
   --rust-300: #f5a37a;
   --black-a12: rgb(0 0 0 / 0.12);
@@ -31,19 +36,21 @@
 
 :root {
   color-scheme: light;
-  --surface-page: var(--paper-50);
-  --surface-card: var(--paper-0);
-  --surface-sunk: var(--paper-100);
-  --surface-input: var(--paper-0);
-  --text-primary: var(--ink-900);
-  --text-secondary: var(--ink-600);
-  --border-subtle: var(--paper-200);
-  --field-line: var(--ink-400);
-  --action-primary: var(--blue-600);
-  --action-primary-hover: var(--blue-700);
-  --on-action: var(--paper-0);
-  --link: var(--blue-600);
-  --focus-ring: var(--blue-600);
+  --surface-page: var(--wall-50);
+  --surface-card: var(--wall-0);
+  --surface-sunk: var(--wall-100);
+  --surface-input: var(--wall-0);
+  --text-primary: var(--soot-900);
+  --text-secondary: var(--soot-600);
+  --border-subtle: var(--wall-200);
+  --field-line: var(--soot-400);
+  --action-primary: var(--marigold-400);
+  --action-primary-hover: var(--marigold-500);
+  --on-action: var(--soot-900);
+  --action-edge: var(--soot-900);
+  --link: var(--blue-700);
+  --focus-ring: var(--soot-900);
+  --select-ring: var(--peacock-700);
   --status-ok-ink: var(--green-700);
   --status-warn-ink: var(--rust-700);
   --shadow-overlay: 0 0 0 1px var(--border-subtle), -12px 0 32px var(--black-a12);
@@ -52,19 +59,21 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --surface-page: var(--char-950);
-    --surface-card: var(--char-900);
-    --surface-sunk: var(--char-850);
-    --surface-input: var(--char-950);
-    --text-primary: var(--char-100);
-    --text-secondary: var(--char-300);
-    --border-subtle: var(--char-700);
-    --field-line: var(--char-500);
-    --action-primary: var(--blue-300);
-    --action-primary-hover: var(--blue-200);
-    --on-action: var(--char-950);
+    --surface-page: var(--night-950);
+    --surface-card: var(--night-900);
+    --surface-sunk: var(--night-850);
+    --surface-input: var(--night-950);
+    --text-primary: var(--night-100);
+    --text-secondary: var(--night-300);
+    --border-subtle: var(--night-700);
+    --field-line: var(--night-500);
+    --action-primary: var(--marigold-300);
+    --action-primary-hover: var(--marigold-200);
+    --on-action: var(--night-950);
+    --action-edge: var(--marigold-300);
     --link: var(--blue-300);
-    --focus-ring: var(--blue-300);
+    --focus-ring: var(--night-100);
+    --select-ring: var(--peacock-300);
     --status-ok-ink: var(--green-300);
     --status-warn-ink: var(--rust-300);
     --shadow-overlay: 0 0 0 1px var(--border-subtle), -12px 0 32px var(--black-a40);
@@ -72,19 +81,21 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --surface-page: var(--char-950);
-  --surface-card: var(--char-900);
-  --surface-sunk: var(--char-850);
-  --surface-input: var(--char-950);
-  --text-primary: var(--char-100);
-  --text-secondary: var(--char-300);
-  --border-subtle: var(--char-700);
-  --field-line: var(--char-500);
-  --action-primary: var(--blue-300);
-  --action-primary-hover: var(--blue-200);
-  --on-action: var(--char-950);
+  --surface-page: var(--night-950);
+  --surface-card: var(--night-900);
+  --surface-sunk: var(--night-850);
+  --surface-input: var(--night-950);
+  --text-primary: var(--night-100);
+  --text-secondary: var(--night-300);
+  --border-subtle: var(--night-700);
+  --field-line: var(--night-500);
+  --action-primary: var(--marigold-300);
+  --action-primary-hover: var(--marigold-200);
+  --on-action: var(--night-950);
+  --action-edge: var(--marigold-300);
   --link: var(--blue-300);
-  --focus-ring: var(--blue-300);
+  --focus-ring: var(--night-100);
+  --select-ring: var(--peacock-300);
   --status-ok-ink: var(--green-300);
   --status-warn-ink: var(--rust-300);
   --shadow-overlay: 0 0 0 1px var(--border-subtle), -12px 0 32px var(--black-a40);
@@ -97,10 +108,12 @@
   --font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
   /* spacing (UI-46) */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
-  /* radius (UI-45): precision tool, 4-6px */
-  --radius-sm: 4px; --radius: 6px;
+  /* radius (UI-45): friendlier consumer radii - cards 16, buttons 10, fields 8 */
+  --radius-sm: 8px; --radius: 10px; --radius-card: 16px;
+  /* layout */
+  --side-w: 232px; --side-w-rail: 68px; --drawer-w: 520px;
   /* z (UI-140) */
   --z-sticky: 10; --z-drawer: 20;
   /* motion */
-  --dur-quick: 120ms; --ease-out: cubic-bezier(.2, .7, .2, 1);
+  --dur-quick: 120ms; --dur-standard: 200ms; --ease-out: cubic-bezier(.2, .7, .2, 1);
 }
