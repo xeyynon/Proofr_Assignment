@@ -545,8 +545,31 @@ pub async fn add_fact(State(app): State<Shared>, Form(f): Form<AddFact>) -> Resp
 }
 
 pub async fn delete_fact(State(app): State<Shared>, Path(id): Path<i64>) -> Response {
-    let _ = app.store.lock().unwrap().delete_fact(id);
+    {
+        let s = app.store.lock().unwrap();
+        // A fact made from an answer is removed from the answer too, so the next "Save answers"
+        // does not bring it back (audit F17). app.js clears the same item from the open form.
+        if let Some(f) = s.facts().into_iter().find(|f| f.id == id && f.source == "answers") {
+            let mut p = s.profile();
+            if f.fact_type == "hometown" && p.hometown.trim().eq_ignore_ascii_case(f.value.trim()) {
+                p.hometown.clear();
+            }
+            p.time_on = drop_item(&p.time_on, &f.value);
+            p.other = drop_item(&p.other, &f.value);
+            let _ = s.save_profile(&p);
+        }
+        let _ = s.delete_fact(id);
+    }
     chips(&app)
+}
+
+/// A comma list without one item (case-insensitive): "chess, go" minus "Chess" = "go".
+fn drop_item(list: &str, item: &str) -> String {
+    list.split([',', ';', '\n'])
+        .map(str::trim)
+        .filter(|v| !v.is_empty() && !v.eq_ignore_ascii_case(item.trim()))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 pub async fn delete_all(State(app): State<Shared>) -> Response {
@@ -1462,5 +1485,13 @@ mod tests {
             app.store.lock().unwrap().count_draft().unwrap();
         }
         assert!(matches!(quota_within_5s(&app), Err(NoDraft::Limit)));
+    }
+
+    #[test]
+    fn removing_an_answer_fact_drops_it_from_the_answer() {
+        assert_eq!(drop_item("open-source compilers, Chess", "chess"), "open-source compilers");
+        assert_eq!(drop_item("chess", "chess"), "");
+        assert_eq!(drop_item("go; chess\ntrail running", "Go"), "chess, trail running");
+        assert_eq!(drop_item("", "chess"), "");
     }
 }

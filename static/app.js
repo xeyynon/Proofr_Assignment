@@ -90,6 +90,26 @@
     });
   }, true);
 
+  // Removing a fact that came from an answer also clears it from the open form (audit F17),
+  // matching what the server does, so "Save answers" does not bring it back.
+  document.addEventListener("click", function (e) {
+    var x = e.target.closest && e.target.closest("button[data-answer]");
+    if (!x) return;
+    var prof = document.getElementById("profile-form");
+    if (!prof) return;
+    var val = (x.getAttribute("data-value") || "").trim().toLowerCase();
+    if (x.getAttribute("data-answer") === "hometown") {
+      var h = prof.elements.hometown;
+      if (h && h.value.trim().toLowerCase() === val) h.value = "";
+    }
+    ["time_on", "other"].forEach(function (n) {
+      var f = prof.elements[n];
+      if (!f) return;
+      f.value = f.value.split(/[,;\n]/).map(function (s) { return s.trim(); })
+        .filter(function (s) { return s && s.toLowerCase() !== val; }).join(", ");
+    });
+  });
+
   // Errors from htmx calls show in one alert region instead of vanishing (audit F12).
   document.addEventListener("htmx:responseError", function (e) {
     var box = document.getElementById("alerts");
