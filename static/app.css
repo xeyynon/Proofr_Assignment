@@ -91,7 +91,9 @@ html[data-nav="rail"] .shell { grid-template-columns: var(--side-w-rail) minmax(
 /* Rail state (hidden menu): labels and status hide, step numbers stay so navigation still works */
 html[data-nav="rail"] .sidebar { padding-left: var(--s2); gap: var(--s4); }
 html[data-nav="rail"] .side-top { flex-direction: column; padding: 0 var(--s2) 0 0; }
-html[data-nav="rail"] .brand-full, html[data-nav="rail"] .step-label { display: none; }
+html[data-nav="rail"] .brand-full { display: none; }
+/* Step names stay in the link for screen readers when the rail is collapsed (audit F22) */
+html[data-nav="rail"] .step-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 html[data-nav="rail"] .steps a { justify-content: center; padding: 0; }
 html[data-nav="rail"] .side-toggle .icon { transform: rotate(180deg); }
@@ -170,7 +172,8 @@ textarea { resize: vertical; }
   display: grid; grid-template-columns: auto 5rem minmax(0, 1fr); grid-template-areas: "check score main";
   gap: var(--s5); align-items: start; padding: var(--s5); background: var(--surface-card); border-radius: var(--radius-card);
 }
-.person > input[type=checkbox] { grid-area: check; margin-top: 10px; }
+/* The tick box is 18-24 px; its label gives a 44 px hit area (audit F30, UI-73) */
+.person > .pick { grid-area: check; display: grid; place-items: center; width: 44px; height: 44px; margin: -2px -12px 0; cursor: pointer; border-radius: var(--radius-sm); }
 .person .avatar { display: none; }
 .person.is-open { outline: 2px solid var(--select-ring); outline-offset: -2px; }   /* B's selection */
 .person-main { all: unset; grid-area: main; cursor: pointer; display: grid; gap: var(--s1); min-width: 0; }
@@ -249,6 +252,7 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 .claim .mark { grid-row: span 3; padding-top: 2px; }
 .claim.ok .mark { color: var(--status-ok-ink); }
 .claim.flagged .mark { color: var(--status-warn-ink); }
+.claim.plain .text { color: var(--text-secondary); }
 .claim .text { font-family: var(--font-letter); }
 .claim .basis, .claim .missing { grid-column: 2; font-size: 0.8rem; color: var(--text-secondary); }
 .claim .missing { color: var(--status-warn-ink); }
@@ -328,7 +332,7 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
   .side-top, html[data-nav="rail"] .side-top { flex-direction: row; padding: 0; }
   .side-toggle { display: none; }
   html[data-nav="rail"] .brand-full { display: inline; }
-  html[data-nav="rail"] .step-label { display: inline; }
+  html[data-nav="rail"] .step-label { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; }
   .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; order: 3; }
   .steps a, html[data-nav="rail"] .steps a { flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; padding: var(--s1) 2px; border-radius: var(--radius) var(--radius) 0 0; white-space: normal; text-align: center; line-height: 1.2; font-size: 0.8rem; }
   .shell { position: relative; }
@@ -337,7 +341,7 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
   main { padding: var(--s5) var(--s4) var(--s7); }
   h1, .heading-1 { font-size: 1.9rem; }
   .person { grid-template-columns: auto 3.4rem minmax(0, 1fr); padding: var(--s4); gap: var(--s3); }
-  .person > input[type=checkbox] { margin-top: 6px; }
+  .person > .pick { margin: -6px -12px 0; }
   .score-cell .score { font-size: 1.7rem; }
   .bulkbar { flex-wrap: wrap; }
   .drawer { padding: var(--s5) var(--s4) 0; }
