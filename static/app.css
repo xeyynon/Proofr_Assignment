@@ -553,7 +553,7 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 .share-note { display: block; color: var(--text-secondary); }
 @media (pointer: coarse) {
   /* Inline padding grows the tap area to about 44px without changing the line height. */
-  .margin sup.cite a { padding: 16px 12px; margin: 0 -8px; }
+  .margin sup.cite a { padding: 16px 19px; margin: 0 -15px; }
   .share-friend a { display: inline-block; min-height: 44px; line-height: 44px; }
   .margin .sources a { display: inline-block; min-height: 44px; line-height: 44px; }
 }
