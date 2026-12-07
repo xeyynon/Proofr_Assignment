@@ -48,10 +48,15 @@ pub struct Nav {
     pub founders: usize,
     pub companies: usize,
     pub collected: String,
+    pub pro: bool,
+    pub drafts_used: i64,
+    pub drafts_limit: i64,
+    pub drafts_pct: i64,
 }
 
 async fn nav(app: &App, active: &'static str) -> Nav {
     let ok = app.llm.available().await;
+    let used = app.store.lock().unwrap().drafts_this_month();
     Nav {
         active,
         model: if ok { app.llm.model.clone() } else { "no model, template mode".into() },
@@ -60,7 +65,63 @@ async fn nav(app: &App, active: &'static str) -> Nav {
         founders: app.pool.founders.len(),
         companies: app.pool.companies.len(),
         collected: app.pool.collected(),
+        pro: is_pro(app),
+        drafts_used: used,
+        drafts_limit: FREE_DRAFTS,
+        drafts_pct: (used * 100 / FREE_DRAFTS).min(100),
     }
+}
+
+/// Free plan: this many drafts a month, template only. Pro adds model rewrites, follow-ups
+/// and call prep. No payment is taken in this demo; the plan is a local setting.
+pub const FREE_DRAFTS: i64 = 10;
+
+pub fn is_pro(app: &App) -> bool {
+    app.store.lock().unwrap().plan() == "pro"
+}
+
+const PRO_ONLY: &str = "This is a Pro feature. <a href=\"/plan\">See plans</a> (switching is free in this demo).";
+
+/// A sourced reason to write now: hiring, a funding round, or an open-roles page.
+pub struct Signal {
+    pub label: &'static str,
+    pub text: String,
+    pub url: String,
+}
+
+pub fn signals(pool: &Pool, company_id: &str) -> Vec<Signal> {
+    let mut out = Vec::new();
+    for f in pool.company_facts(company_id) {
+        match f.fact_type.as_str() {
+            "hiring" => {
+                let n = crate::text::norm(&f.value);
+                let text = if n.contains("open") || n.contains("roles") || n.contains("positions") {
+                    "open roles listed".to_string()
+                } else {
+                    f.value.clone()
+                };
+                out.push(Signal { label: "Hiring", text, url: f.source_url.clone() });
+            }
+            "stage" => {
+                let round = match crate::text::norm(&f.value).as_str() {
+                    "seed" => "Seed round".to_string(),
+                    "series a" => "Series A round".to_string(),
+                    "series b" => "Series B round".to_string(),
+                    other => format!("{other} round"),
+                };
+                out.push(Signal { label: "Raised", text: round, url: f.source_url.clone() });
+            }
+            _ => {}
+        }
+    }
+    if out.iter().all(|s| s.label != "Hiring") {
+        if let Some(c) = pool.company(company_id) {
+            if !c.careers_url.is_empty() {
+                out.push(Signal { label: "Careers page", text: "open roles page".into(), url: c.careers_url.clone() });
+            }
+        }
+    }
+    out
 }
 
 pub struct FactGroup {
@@ -305,12 +366,16 @@ struct PeoplePage {
     n_facts: usize,
     q: String,
     stage_of: HashMap<String, String>,
+    signals_of: HashMap<String, Vec<Signal>>,
+    only_now: bool,
 }
 
 #[derive(Deserialize, Default)]
 pub struct PeopleQuery {
     #[serde(default)]
     q: String,
+    #[serde(default)]
+    now: String,
 }
 
 fn ranked(app: &App) -> (Vec<Match>, Profile, Vec<UserFact>) {
@@ -332,8 +397,14 @@ pub async fn people(State(app): State<Shared>, Query(q): Query<PeopleQuery>) -> 
             hay.contains(&needle)
         });
     }
+    let signals_of: HashMap<String, Vec<Signal>> =
+        app.pool.companies.iter().map(|c| (c.company_id.clone(), signals(&app.pool, &c.company_id))).collect();
+    let only_now = q.now == "1";
+    if only_now {
+        matches.retain(|m| signals_of.get(&m.company.company_id).map(|v| !v.is_empty()).unwrap_or(false));
+    }
     let stage_of = app.store.lock().unwrap().outreach_all().into_iter().map(|o| (o.founder_id, o.stage)).collect();
-    page(PeoplePage { nav, matches, total, n_facts: facts.len(), q: q.q, stage_of })
+    page(PeoplePage { nav, matches, total, n_facts: facts.len(), q: q.q, stage_of, signals_of, only_now })
 }
 
 // ---------- Screen 3: profile ----------
@@ -384,6 +455,8 @@ struct ProfileView {
     email: Option<EmailCandidate>,
     email_cite: Cited,
     has_draft: bool,
+    why_now: Vec<Signal>,
+    pro: bool,
 }
 
 pub async fn profile(State(app): State<Shared>, Path(id): Path<String>) -> Response {
@@ -392,6 +465,7 @@ pub async fn profile(State(app): State<Shared>, Path(id): Path<String>) -> Respo
     let Some((i, m)) = matches.into_iter().enumerate().find(|(_, m)| m.founder.founder_id == id) else {
         return err("No such founder.");
     };
+    let id_company = m.company.company_id.clone();
     let mut src = Sources::default();
     let shared_rows = m
         .shared
@@ -440,6 +514,8 @@ pub async fn profile(State(app): State<Shared>, Path(id): Path<String>) -> Respo
         email,
         email_cite,
         has_draft,
+        why_now: signals(&app.pool, &id_company),
+        pro: is_pro(&app),
     })
 }
 
@@ -471,6 +547,7 @@ struct ReviewPage {
     queue: Vec<QueueItem>,
     current: Option<DraftView>,
     smtp_ready: bool,
+    limit_note: String,
 }
 
 #[derive(Template)]
@@ -478,6 +555,7 @@ struct ReviewPage {
 struct DraftPartial {
     v: DraftView,
     model_ok: bool,
+    pro_plan: bool,
     smtp_ready: bool,
     demo_mode: bool,
     note: String,
@@ -511,6 +589,8 @@ fn draft_view(app: &App, d: Draft) -> DraftView {
 pub struct ReviewQuery {
     #[serde(default)]
     f: String,
+    #[serde(default)]
+    limit: String,
 }
 
 pub async fn review(State(app): State<Shared>, Query(q): Query<ReviewQuery>) -> Response {
@@ -531,7 +611,12 @@ pub async fn review(State(app): State<Shared>, Query(q): Query<ReviewQuery>) -> 
         .collect();
     let pick = if q.f.is_empty() { drafts.first().cloned() } else { drafts.iter().find(|d| d.founder_id == q.f).cloned() };
     let current = pick.map(|d| draft_view(&app, d));
-    page(ReviewPage { nav, queue, current, smtp_ready: app.mailer.smtp_ready() })
+    let limit_note = if q.limit == "1" {
+        format!("You reached the {FREE_DRAFTS} free drafts for this month, so some selected founders were not drafted. <a href=\"/plan\">See plans</a>")
+    } else {
+        String::new()
+    };
+    page(ReviewPage { nav, queue, current, smtp_ready: app.mailer.smtp_ready(), limit_note })
 }
 
 #[derive(Deserialize)]
@@ -540,25 +625,63 @@ pub struct GenForm {
     mode: String,
 }
 
-async fn generate_one(app: &App, founder_id: &str, use_model: bool) -> Option<Draft> {
+/// Why a draft could not be written.
+enum NoDraft {
+    Unknown,
+    Limit,
+    ProOnly,
+}
+
+impl NoDraft {
+    fn message(&self) -> String {
+        match self {
+            NoDraft::Unknown => "No such founder.".into(),
+            NoDraft::Limit => format!("You have used all {FREE_DRAFTS} free drafts this month. Pro has no monthly cap. <a href=\"/plan\">See plans</a>"),
+            NoDraft::ProOnly => PRO_ONLY.into(),
+        }
+    }
+}
+
+fn check_quota(app: &App) -> Result<(), NoDraft> {
+    if !is_pro(app) && app.store.lock().unwrap().drafts_this_month() >= FREE_DRAFTS {
+        return Err(NoDraft::Limit);
+    }
+    Ok(())
+}
+
+async fn generate_one(app: &App, founder_id: &str, use_model: bool) -> Result<Draft, NoDraft> {
+    if use_model && !is_pro(app) {
+        return Err(NoDraft::ProOnly);
+    }
+    check_quota(app)?;
     let (matches, p, facts) = ranked(app);
-    let m = matches.into_iter().find(|m| m.founder.founder_id == founder_id)?;
+    let m = matches.into_iter().find(|m| m.founder.founder_id == founder_id).ok_or(NoDraft::Unknown)?;
     let d = if use_model && app.llm.available().await {
         draft::with_model(&m, &p, &facts, &app.pool, &app.llm).await
     } else {
-        let (s, b) = draft::template(&m, &p);
+        let (s, b) = draft::template(&m, &p, &app.pool);
         draft::build(&m, &p, &facts, &app.pool, s, b, "template")
     };
-    let _ = app.store.lock().unwrap().save_draft(&d);
-    app.store.lock().unwrap().draft(founder_id)
+    {
+        let s = app.store.lock().unwrap();
+        let _ = s.save_draft(&d);
+        let _ = s.count_draft();
+    }
+    app.store.lock().unwrap().draft(founder_id).ok_or(NoDraft::Unknown)
 }
 
 pub async fn generate(State(app): State<Shared>, Path(id): Path<String>, Form(g): Form<GenForm>) -> Response {
-    let Some(d) = generate_one(&app, &id, g.mode == "model").await else { return err("No such founder.") };
+    let (d, note) = match generate_one(&app, &id, g.mode == "model").await {
+        Ok(d) => (d, String::new()),
+        Err(e) => match app.store.lock().unwrap().draft(&id) {
+            Some(existing) => (existing, e.message()),
+            None => return (StatusCode::OK, Html(format!("<p class=\"notice\" role=\"status\">{}</p>", e.message()))).into_response(),
+        },
+    };
     let v = draft_view(&app, d);
     page(DraftPartial {
             v,
-            model_ok: app.llm.available().await, smtp_ready: app.mailer.smtp_ready(), demo_mode: app.mailer.demo_mode, note: String::new() })
+            model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: app.mailer.smtp_ready(), demo_mode: app.mailer.demo_mode, note })
 }
 
 pub async fn bulk_draft(State(app): State<Shared>, body: String) -> Response {
@@ -570,15 +693,24 @@ pub async fn bulk_draft(State(app): State<Shared>, body: String) -> Response {
     if ids.is_empty() {
         return Redirect::to("/people").into_response();
     }
+    let mut stopped = false;
     for id in &ids {
         // Never overwrite a draft the user may have edited; template drafts keep bulk fast,
         // and the model can rewrite any one of them on the review screen.
         let exists = app.store.lock().unwrap().draft(id).is_some();
         if !exists {
-            generate_one(&app, id, false).await;
+            if let Err(NoDraft::Limit) = generate_one(&app, id, false).await {
+                stopped = true;
+                break;
+            }
         }
     }
-    Redirect::to(&format!("/review?f={}", mail::urlencode(&ids[0]))).into_response()
+    let first = ids.iter().find(|id| app.store.lock().unwrap().draft(id).is_some()).cloned();
+    match (first, stopped) {
+        (Some(f), false) => Redirect::to(&format!("/review?f={}", mail::urlencode(&f))).into_response(),
+        (Some(f), true) => Redirect::to(&format!("/review?f={}&limit=1", mail::urlencode(&f))).into_response(),
+        (None, _) => Redirect::to("/plan?limit=1").into_response(),
+    }
 }
 
 fn percent_decode(s: &str) -> String {
@@ -620,7 +752,7 @@ pub async fn save_draft(State(app): State<Shared>, Path(id): Path<String>, Form(
     let v = draft_view(&app, d);
     page(DraftPartial {
             v,
-            model_ok: app.llm.available().await, smtp_ready: app.mailer.smtp_ready(), demo_mode: app.mailer.demo_mode, note: "Saved and re-checked.".into() })
+            model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: app.mailer.smtp_ready(), demo_mode: app.mailer.demo_mode, note: "Saved and re-checked.".into() })
 }
 
 #[derive(Deserialize)]
@@ -635,7 +767,7 @@ pub async fn send(State(app): State<Shared>, Path(id): Path<String>, Form(f): Fo
     if v.flagged > 0 && f.confirm_flagged.is_none() {
         return page(DraftPartial {
             v,
-            model_ok: app.llm.available().await,
+            model_ok: app.llm.available().await, pro_plan: is_pro(&app),
             smtp_ready: app.mailer.smtp_ready(),
             demo_mode: app.mailer.demo_mode,
             note: "Some sentences are not backed by a stored fact. Edit them, or tick the box to confirm they are true.".into(),
@@ -658,7 +790,162 @@ pub async fn send(State(app): State<Shared>, Path(id): Path<String>, Form(f): Fo
     let v = draft_view(&app, d);
     page(DraftPartial {
             v,
-            model_ok: app.llm.available().await, smtp_ready: app.mailer.smtp_ready(), demo_mode: app.mailer.demo_mode, note })
+            model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: app.mailer.smtp_ready(), demo_mode: app.mailer.demo_mode, note })
+}
+
+/// Pro: replace the draft with a short follow-up and open it in review.
+pub async fn follow_up(State(app): State<Shared>, Path(id): Path<String>) -> Response {
+    if !is_pro(&app) {
+        return Redirect::to("/plan?need=follow-up").into_response();
+    }
+    let (matches, p, facts) = ranked(&app);
+    let Some(m) = matches.into_iter().find(|m| m.founder.founder_id == id) else { return err("No such founder.") };
+    let prev = app.store.lock().unwrap().draft(&id).map(|d| d.subject).unwrap_or_default();
+    let (subject, body) = draft::follow_up(&m, &p, &app.pool, &prev);
+    let d = draft::build(&m, &p, &facts, &app.pool, subject, body, "follow-up template");
+    {
+        let s = app.store.lock().unwrap();
+        let _ = s.save_draft(&d);
+        let _ = s.count_draft();
+        let _ = s.log(&id, "Follow-up drafted");
+    }
+    Redirect::to(&format!("/review?f={}", mail::urlencode(&id))).into_response()
+}
+
+// ---------- Call prep sheet (Pro) ----------
+
+pub struct Question {
+    pub text: String,
+    pub why: String,
+}
+
+#[derive(Template)]
+#[template(path = "prep.html")]
+struct PrepPage {
+    nav: Nav,
+    m: Match,
+    shared_rows: Vec<(crate::rank::Shared, Cited)>,
+    why_now: Vec<(Signal, Cited)>,
+    founder_rows: Vec<Cited>,
+    company_rows: Vec<Cited>,
+    pitch: String,
+    questions: Vec<Question>,
+    sources: Vec<String>,
+    today: String,
+}
+
+/// Questions to ask on the call, each built from a stored fact (questions make no claims).
+fn questions(app: &App, m: &Match) -> Vec<Question> {
+    let mut q = Vec::new();
+    let cf: Vec<_> = app.pool.company_facts(&m.company.company_id).collect();
+    let ff: Vec<_> = app.pool.founder_facts(&m.founder.founder_id).collect();
+    if let Some(h) = cf.iter().find(|f| f.fact_type == "hiring") {
+        let n = crate::text::norm(&h.value);
+        let what = if n.contains("open") || n.contains("roles") || n.contains("positions") { "the roles you have open".to_string() } else { format!("the {} roles", h.value) };
+        q.push(Question { text: format!("What would someone in {what} own in their first three months?"), why: "They are hiring".into() });
+    }
+    if let Some(pc) = ff.iter().find(|f| f.fact_type == "past_company") {
+        q.push(Question { text: format!("What from your time at {} shaped how you run {}?", pc.value, m.company.name), why: format!("{} worked at {}", first_name_of(&m.founder.name), pc.value) });
+    }
+    if let Some(y) = cf.iter().find(|f| f.fact_type == "founded_year") {
+        q.push(Question { text: format!("What has changed most at {} since you started in {}?", m.company.name, y.value), why: format!("Founded {}", y.value) });
+    }
+    if let Some(s) = cf.iter().find(|f| f.fact_type == "stage") {
+        q.push(Question { text: "What does the team need to get right before the next round?".into(), why: format!("Stage: {}", s.value) });
+    }
+    if !m.company.sector.is_empty() {
+        q.push(Question { text: format!("Where do you think {} in India goes over the next two years?", m.company.sector), why: format!("Sector: {}", m.company.sector) });
+    }
+    if let Some(s) = m.skills_met.first() {
+        q.push(Question { text: format!("Where does {s} come up in the work day to day?"), why: format!("You work with {s}") });
+    }
+    q.push(Question { text: "What does a great first month look like for someone joining now?".into(), why: "Always worth asking".into() });
+    q.truncate(6);
+    q
+}
+
+fn first_name_of(full: &str) -> &str {
+    full.split_whitespace().next().unwrap_or(full)
+}
+
+pub async fn prep(State(app): State<Shared>, Path(id): Path<String>) -> Response {
+    if !is_pro(&app) {
+        return Redirect::to("/plan?need=prep").into_response();
+    }
+    let nav = nav(&app, "people").await;
+    let (matches, p, _) = ranked(&app);
+    let Some(m) = matches.into_iter().find(|m| m.founder.founder_id == id) else { return err("No such founder.") };
+    let mut src = Sources::default();
+    let shared_rows = m.shared.iter().map(|s| (s.clone(), Cited { label: "", value: s.value.clone(), cite: src.cite(&s.source_url) })).collect();
+    let why_now = signals(&app.pool, &m.company.company_id)
+        .into_iter()
+        .map(|s| {
+            let c = Cited { label: "", value: String::new(), cite: src.cite(&s.url) };
+            (s, c)
+        })
+        .collect();
+    let founder_rows = app
+        .pool
+        .founder_facts(&id)
+        .map(|f| Cited { label: label(&f.fact_type), value: f.value.clone(), cite: src.cite(&f.source_url) })
+        .collect();
+    let mut company_rows = vec![];
+    if !m.company.one_liner.is_empty() {
+        company_rows.push(Cited { label: "What they do", value: m.company.one_liner.clone(), cite: src.cite(&m.company.source_url) });
+    }
+    for f in app.pool.company_facts(&m.company.company_id) {
+        if f.fact_type != "hiring" && f.fact_type != "stage" {
+            company_rows.push(Cited { label: label(&f.fact_type), value: f.value.clone(), cite: src.cite(&f.source_url) });
+        }
+    }
+    let h = p.headline.trim().trim_end_matches('.');
+    let mut pitch = if h.is_empty() { String::new() } else { format!("I am {h}") };
+    if !m.skills_met.is_empty() {
+        let skills = m.skills_met.iter().take(3).cloned().collect::<Vec<_>>().join(", ");
+        pitch = if pitch.is_empty() { format!("I work with {skills}") } else { format!("{pitch}; I work with {skills}") };
+    }
+    let questions = questions(&app, &m);
+    let _ = app.store.lock().unwrap().log(&id, "Call prep sheet opened");
+    page(PrepPage { nav, m, shared_rows, why_now, founder_rows, company_rows, pitch, questions, sources: src.urls, today: crate::store::today() })
+}
+
+// ---------- Plans ----------
+
+#[derive(Template)]
+#[template(path = "plan.html")]
+struct PlanPage {
+    nav: Nav,
+    note: String,
+}
+
+#[derive(Deserialize, Default)]
+pub struct PlanQuery {
+    #[serde(default)]
+    need: String,
+    #[serde(default)]
+    limit: String,
+}
+
+pub async fn plan(State(app): State<Shared>, Query(q): Query<PlanQuery>) -> Response {
+    let nav = nav(&app, "plan").await;
+    let note = match (q.need.as_str(), q.limit.as_str()) {
+        ("follow-up", _) => "Follow-up drafts are part of Pro.".to_string(),
+        ("prep", _) => "Call prep sheets are part of Pro.".to_string(),
+        (_, "1") => format!("You have used the {FREE_DRAFTS} free drafts for this month."),
+        _ => String::new(),
+    };
+    page(PlanPage { nav, note })
+}
+
+#[derive(Deserialize)]
+pub struct PlanForm {
+    plan: String,
+}
+
+pub async fn set_plan(State(app): State<Shared>, Form(f): Form<PlanForm>) -> Response {
+    let plan = if f.plan == "pro" { "pro" } else { "free" };
+    let _ = app.store.lock().unwrap().set_plan(plan);
+    Redirect::to("/plan").into_response()
 }
 
 // ---------- Screen 5: track ----------
@@ -668,6 +955,9 @@ pub struct TrackRow {
     pub name: String,
     pub company: String,
     pub last_event: String,
+    /// Sent, not answered, and the follow-up date has come.
+    pub due: bool,
+    pub pro: bool,
 }
 
 #[derive(Template)]
@@ -677,6 +967,7 @@ struct TrackPage {
     rows: Vec<TrackRow>,
     counts: Vec<(&'static str, usize)>,
     stages: &'static [&'static str],
+    due_count: usize,
 }
 
 #[derive(Template)]
@@ -690,10 +981,13 @@ struct TrackRowPartial {
 fn track_row(app: &App, o: Outreach) -> TrackRow {
     let f = app.pool.founder(&o.founder_id);
     let last_event = app.store.lock().unwrap().events(&o.founder_id).first().map(|(w, a)| format!("{w} ({a})")).unwrap_or_default();
+    let due = o.stage == "Sent" && !o.follow_up.is_empty() && o.follow_up.as_str() <= crate::store::today().as_str();
     TrackRow {
         name: f.map(|f| f.name.clone()).unwrap_or_else(|| o.founder_id.clone()),
         company: f.and_then(|f| app.pool.company(&f.company_id)).map(|c| c.name.clone()).unwrap_or_default(),
         last_event,
+        due,
+        pro: is_pro(app),
         o,
     }
 }
@@ -702,8 +996,10 @@ pub async fn track(State(app): State<Shared>) -> Response {
     let nav = nav(&app, "track").await;
     let all = app.store.lock().unwrap().outreach_all();
     let counts = STAGES.iter().map(|s| (*s, all.iter().filter(|o| o.stage == *s).count())).collect();
-    let rows = all.into_iter().map(|o| track_row(&app, o)).collect();
-    page(TrackPage { nav, rows, counts, stages: STAGES })
+    let mut rows: Vec<TrackRow> = all.into_iter().map(|o| track_row(&app, o)).collect();
+    rows.sort_by_key(|r| !r.due); // due follow-ups first
+    let due_count = rows.iter().filter(|r| r.due).count();
+    page(TrackPage { nav, rows, counts, stages: STAGES, due_count })
 }
 
 #[derive(Deserialize)]

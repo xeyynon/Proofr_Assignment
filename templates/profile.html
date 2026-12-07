@@ -20,6 +20,15 @@
     </ul>
   </section>
 
+  {% if !why_now.is_empty() %}
+  <section>
+    <h3>Why write now</h3>
+    <ul class="plain-list">
+      {% for w in why_now %}<li><b>{{ w.label }}:</b> {{ w.text }} <a href="{{ w.url }}" target="_blank" rel="noopener">source</a></li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
   <section>
     <h3>Background</h3>
     {% if founder_rows.is_empty() %}<p class="secondary">No sourced facts about this founder yet.</p>{% else %}
@@ -66,5 +75,6 @@
       <button class="btn primary" type="submit">Draft an email</button>
     </form>
     {% endif %}
+    <a class="btn" href="/prep/{{ m.founder.founder_id }}">Call prep sheet{% if !pro %}<span class="pro-tag">Pro</span>{% endif %}</a>
   </div>
 </aside>

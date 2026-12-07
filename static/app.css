@@ -165,6 +165,20 @@ textarea { resize: vertical; }
 .score-cell .score { display: block; font-size: 2.1rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
 .score-cell .meta { display: block; margin-top: var(--s1); }
 
+/* Why now: a sourced reason to write today. Word first, no tint (UI-22). */
+.why-now { display: inline-flex; gap: var(--s2); align-items: baseline; margin-top: var(--s2); font-size: 0.92rem; }
+.why-now-k { font-weight: 700; color: var(--select-ring); }
+.now-filter { margin: 0; white-space: nowrap; }
+.filters { max-width: 820px; align-items: center; }
+
+/* Plan meter in the rail: a bar with its maximum stated beside it (UI-19) */
+.plan-meter { display: grid; gap: 2px; text-decoration: none; color: var(--text-secondary); padding: var(--s2); margin: 0 calc(-1 * var(--s2)); border-radius: var(--radius-sm); }
+.plan-meter:hover, .plan-meter.is-current { background: var(--surface-sunk); }
+.plan-name { color: var(--text-primary); font-weight: 650; }
+.meter { display: block; height: 6px; border-radius: 3px; background: var(--surface-sunk); overflow: hidden; margin-top: 2px; }
+.meter > span { display: block; height: 100%; background: var(--text-primary); }
+.pro-tag { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.02em; color: var(--select-ring); margin-left: var(--s1); }
+
 /* Drawer (profile) */
 .drawer {
   position: fixed; top: 0; right: 0; bottom: 0; width: min(var(--drawer-w), 100vw); background: var(--surface-card);
@@ -235,6 +249,33 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 .track tbody tr:nth-child(even) td { background: var(--surface-page); }
 .track input, .track select { margin-top: 0; padding: var(--s1) var(--s2); }
 .meta.block { display: block; }
+
+/* Follow-ups */
+.track tr.is-due td { background: var(--surface-sunk); }
+.due { display: inline-flex; gap: var(--s1); align-items: center; margin-top: var(--s1); font-size: 0.85rem; font-weight: 650; color: var(--status-warn-ink); }
+.fu-form { margin-top: var(--s2); }
+
+/* Plans */
+.plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); max-width: 900px; margin-bottom: var(--s4); }
+.plan.is-current { outline: 2px solid var(--select-ring); outline-offset: -2px; }
+.plan-list { padding-left: var(--s5); margin: 0 0 var(--s5); }
+.plan-list li { margin-bottom: var(--s2); }
+@media (max-width: 760px) { .plans { grid-template-columns: 1fr; } }
+
+/* Call prep sheet */
+.prep-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); align-items: start; }
+.prep-head .row { margin-top: var(--s4); }
+.questions { padding-left: var(--s5); margin: 0; display: grid; gap: var(--s3); }
+.questions li span { display: block; }
+@media (max-width: 1000px) { .prep-grid { grid-template-columns: 1fr; } }
+@media print {
+  .sidebar, .foot, .no-print { display: none !important; }
+  .shell { display: block; }
+  main { padding: 0; max-width: none; }
+  .panel { break-inside: avoid; padding: 12px 0; border-radius: 0; }
+  .prep-grid { gap: 8px; }
+  a { color: inherit; }
+}
 
 /* Phones: the rail becomes a top strip of four steps; collapsing is a desktop feature */
 @media (max-width: 760px) {

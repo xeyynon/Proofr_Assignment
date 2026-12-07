@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Call prep: {{ m.founder.name }} | Sanjog{% endblock %}
+{% block main %}
+<article class="prep">
+  <div class="page-head prep-head">
+    <p class="meta">Call prep sheet, {{ today }}</p>
+    <h1>{{ m.founder.name }}</h1>
+    <p class="lede">{{ m.founder.role }}, {{ m.company.name }}. Score {{ m.score_pct() }} of 100.</p>
+    <div class="row no-print">
+      <button class="btn primary" type="button" onclick="window.print()">Print or save as PDF</button>
+      <a class="btn" href="/review?f={{ m.founder.founder_id }}">Open the email</a>
+      <a class="btn quiet" href="/people">Back to people</a>
+    </div>
+  </div>
+
+  <div class="prep-grid">
+    <section class="panel">
+      <h2>Open with what you share</h2>
+      {% if shared_rows.is_empty() %}<p class="secondary">Nothing shared on record. Open with their work instead.</p>{% endif %}
+      <ul class="plain-list">
+        {% for (s, c) in shared_rows %}<li>{{ s.lead() }} <b>{{ s.value }}</b>{% if !s.tail().is_empty() %} {{ s.tail() }}{% endif %}{% if c.has_cite() %}<sup class="cite"><a href="#src-{{ c.cite }}">{{ c.cite }}</a></sup>{% endif %}. <span class="secondary">{{ s.n }} of the pool share it.</span></li>{% endfor %}
+      </ul>
+      {% if !why_now.is_empty() %}
+      <h3>Why now</h3>
+      <ul class="plain-list">
+        {% for (w, c) in why_now %}<li><b>{{ w.label }}:</b> {{ w.text }}{% if c.has_cite() %}<sup class="cite"><a href="#src-{{ c.cite }}">{{ c.cite }}</a></sup>{% endif %}</li>{% endfor %}
+      </ul>
+      {% endif %}
+      <h3>Your one-line pitch</h3>
+      <p>{% if pitch.is_empty() %}<span class="secondary">Add a line about you on Background.</span>{% else %}{{ pitch }}.{% endif %}</p>
+    </section>
+
+    <section class="panel">
+      <h2>Questions to ask</h2>
+      <ol class="questions">
+        {% for q in questions %}<li><span>{{ q.text }}</span><span class="meta">Based on: {{ q.why }}</span></li>{% endfor %}
+      </ol>
+    </section>
+
+    <section class="panel">
+      <h2>{{ m.founder.name }}</h2>
+      {% if founder_rows.is_empty() %}<p class="secondary">No sourced background on record.</p>{% endif %}
+      <dl class="kv">
+        {% for r in founder_rows %}<dt>{{ r.label }}</dt><dd>{{ r.value }}{% if r.has_cite() %}<sup class="cite"><a href="#src-{{ r.cite }}">{{ r.cite }}</a></sup>{% endif %}</dd>{% endfor %}
+      </dl>
+      <h3>{{ m.company.name }}</h3>
+      <dl class="kv">
+        {% for r in company_rows %}<dt>{{ r.label }}</dt><dd>{{ r.value }}{% if r.has_cite() %}<sup class="cite"><a href="#src-{{ r.cite }}">{{ r.cite }}</a></sup>{% endif %}</dd>{% endfor %}
+      </dl>
+      {% if !m.company.why_join.is_empty() %}<p class="secondary">Why you might join: {{ m.company.why_join }}</p>{% endif %}
+    </section>
+
+    <section class="panel">
+      <h2>Sources</h2>
+      <ol class="sources">
+        {% for u in sources %}<li id="src-{{ loop.index }}"><a href="{{ u }}" target="_blank" rel="noopener">{{ u }}</a></li>{% endfor %}
+      </ol>
+      <p class="caption-1">Every line on this sheet comes from these pages or from your own background. The questions are prompts, not claims.</p>
+    </section>
+  </div>
+</article>
+{% endblock %}

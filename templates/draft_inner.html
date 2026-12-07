@@ -10,7 +10,7 @@
       <label class="field">Email <textarea name="body" rows="14">{{ v.d.body }}</textarea></label>
       <div class="row">
         <button class="btn" type="submit">Save and check again</button>
-        <button class="btn" type="button" hx-post="/drafts/{{ v.d.founder_id }}/generate" hx-vals='{"mode":"model"}' hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML" {% if !model_ok %}disabled title="No model is running, so only the fact template is available"{% endif %}>Rewrite with the model</button>
+        <button class="btn" type="button" hx-post="/drafts/{{ v.d.founder_id }}/generate" hx-vals='{"mode":"model"}' hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML" {% if !model_ok %}disabled title="No model is running, so only the fact template is available"{% endif %}>Rewrite with the model{% if !pro %}<span class="pro-tag">Pro</span>{% endif %}</button>
         <button class="btn quiet" type="button" hx-post="/drafts/{{ v.d.founder_id }}/generate" hx-vals='{"mode":"template"}' hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML">Start again from facts</button>
       </div>
       {% if !model_ok %}<p class="caption-1">Rewrite with the model is off because no model is running here.</p>{% endif %}

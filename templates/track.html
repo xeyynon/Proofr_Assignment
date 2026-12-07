@@ -3,7 +3,7 @@
 {% block main %}
 <div class="page-head">
   <h1>Track outreach</h1>
-  <p class="lede">Who you contacted and what happened next. Replies are not read from your inbox, so change the stage when something happens.</p>
+  <p class="lede">Who you contacted and what happened next. Marking someone Sent sets a follow-up date a week later. Replies are not read from your inbox, so change the stage when something happens.</p>
 </div>
 {% if rows.is_empty() %}
 <div class="empty">
@@ -12,6 +12,7 @@
   <a class="btn primary" href="/people">Choose founders</a>
 </div>
 {% else %}
+{% if due_count > 0 %}<p class="notice" role="status"><b>{{ due_count }} follow-up{% if due_count != 1 %}s{% endif %} due.</b> They are at the top of the table.</p>{% endif %}
 <ul class="legend" aria-label="Founders per stage">
   {% for (s, n) in counts %}<li><span class="n">{{ n }}</span>{{ s }}</li>{% endfor %}
 </ul>

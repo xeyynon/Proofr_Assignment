@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Plans | Sanjog{% endblock %}
+{% block main %}
+<div class="page-head">
+  <h1>Plans</h1>
+  <p class="lede">Free gets you started on a short list. Pro is for running a real search: unlimited drafts, model rewrites, follow-ups and call prep.</p>
+</div>
+{% if !note.is_empty() %}<p class="notice" role="status">{{ note }}</p>{% endif %}
+<div class="plans">
+  <section class="panel plan{% if !nav.pro %} is-current{% endif %}">
+    <h2>Free</h2>
+    <p class="meta">{% if !nav.pro %}Your plan. {{ nav.drafts_used }} of {{ nav.drafts_limit }} drafts used this month.{% else %}Start here.{% endif %}</p>
+    <ul class="plan-list">
+      <li>Ranked founders with reasons and sources</li>
+      <li>"Why now" signals on every card</li>
+      <li>{{ nav.drafts_limit }} fact-checked drafts a month, from the template</li>
+      <li>Test send to yourself, tracking, CSV export</li>
+    </ul>
+    {% if nav.pro %}<form action="/plan" method="post"><input type="hidden" name="plan" value="free"><button class="btn" type="submit">Switch to Free</button></form>{% endif %}
+  </section>
+  <section class="panel plan{% if nav.pro %} is-current{% endif %}">
+    <h2>Pro</h2>
+    <p class="meta">{% if nav.pro %}Your plan. {{ nav.drafts_used }} drafts this month.{% else %}For an active job search.{% endif %}</p>
+    <ul class="plan-list">
+      <li>Everything in Free</li>
+      <li>No monthly draft cap</li>
+      <li>Rewrite any draft with the local model, still fact-checked</li>
+      <li>Follow-up drafts, due 7 days after you send</li>
+      <li>Call prep sheet for every founder, printable</li>
+    </ul>
+    {% if !nav.pro %}<form action="/plan" method="post"><input type="hidden" name="plan" value="pro"><button class="btn primary" type="submit">Switch to Pro</button></form>{% endif %}
+  </section>
+</div>
+<p class="caption-1">This is a demo: no payment is taken and switching is instant. Pricing has not been set.</p>
+{% endblock %}

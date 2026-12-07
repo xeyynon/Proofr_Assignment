@@ -33,6 +33,12 @@ The app works at once in **template mode** (no model). The `model-pull` service 
 | 4. Review and send | The draft is built only from stored facts. The checker splits it into sentences and flags any name or number that no fact supports, and a flagged draft cannot be sent until you edit it or confirm it. The model can rewrite a draft, but a rewrite that fails the check falls back to the template. |
 | 5. Track | Drafted → Sent → Replied → Call booked → Closed, with notes, follow-up dates and CSV export. |
 
+**Beyond Mapped**
+- **Why now:** each founder shows a sourced reason to write today (hiring, a recent round, an open-roles page), and drafts use it. You can filter to only those founders.
+- **Follow-ups:** marking an email Sent sets a follow-up 7 days later. Due ones rise to the top of Track, and "Draft follow-up" writes a short fact-checked nudge.
+- **Call prep sheet:** a printable page per founder with what you share, why now, their background, your one-line pitch, questions built from their facts, and sources.
+- **Plans:** Free gives 10 template drafts a month. Pro removes the cap and adds model rewrites, follow-ups and call prep. In this demo the plan is a local switch, and no payment is taken.
+
 ## The database
 
 `data/` holds the founder pool as CSV: **15 Indian startups, 32 founders, 96 facts**, each with a source URL and an exact quote (all 96 re-confirmed against the live pages on 6 Dec 2026). `python -I tools/check_provenance.py` re-fetches each page and confirms the quote is still there. Startups were found through the YC India directory and press, but facts come only from sites whose terms and robots.txt allow it (details in `data/README.md`).

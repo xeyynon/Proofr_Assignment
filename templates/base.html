@@ -29,6 +29,11 @@
     <a href="/track" {% if nav.active == "track" %}aria-current="page"{% endif %} title="Track"><span class="step-n">4</span><span class="step-label">Track</span></a>
   </nav>
   <div class="status caption-1">
+    <a class="plan-meter{% if nav.active == "plan" %} is-current{% endif %}" href="/plan">
+      {% if nav.pro %}<span class="plan-name">Pro plan</span><span>{{ nav.drafts_used }} drafts this month</span>
+      {% else %}<span class="plan-name">Free plan</span><span>{{ nav.drafts_used }} of {{ nav.drafts_limit }} drafts this month</span>
+      <span class="meter" aria-hidden="true"><span style="width: {{ nav.drafts_pct }}%"></span></span>{% endif %}
+    </a>
     {% if nav.demo_mode %}<p class="demo" title="Enforced on the server: every email goes to your own address">Demo mode: emails go only to you</p>{% endif %}
     <p title="The language model used for reading CVs and writing drafts">Model: {{ nav.model }}</p>
     <label class="theme">Theme

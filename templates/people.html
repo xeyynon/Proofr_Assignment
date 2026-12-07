@@ -8,6 +8,7 @@
 </div>
 <form class="filters" method="get" action="/people" role="search">
   <input name="q" value="{{ q }}" placeholder="Name, company, sector or city" aria-label="Filter founders">
+  <label class="check now-filter"><input type="checkbox" name="now" value="1" {% if only_now %}checked{% endif %} onchange="this.form.submit()"> Only with a reason to write now</label>
   <button class="btn" type="submit">Filter</button>
   {% if !q.is_empty() %}<a class="btn quiet" href="/people">Show all {{ total }}</a>{% endif %}
 </form>
@@ -32,6 +33,9 @@
           {% for s in m.skills_met.iter().take(2) %}<span class="reason">Their work mentions <b>{{ s }}</b></span>{% endfor %}
           {% if m.shared.is_empty() && m.skills_met.is_empty() %}<span class="secondary">Nothing shared yet</span>{% endif %}
         </span>
+        {% if let Some(sigs) = signals_of.get(m.company.company_id.as_str()) %}{% if let Some(sig) = sigs.first() %}
+        <span class="why-now"><span class="why-now-k">Why now</span> {{ sig.label }}: {{ sig.text }}</span>
+        {% endif %}{% endif %}
       </button>
       <span class="score-cell" title="Company fit {{ m.a_pct() }}, founder fit {{ m.b_pct() }}">
         <span class="score">{{ m.score_pct() }}</span>

@@ -40,8 +40,57 @@ fn hook(m: &Match) -> Option<(String, String)> {
     Some((sentence, subject))
 }
 
+/// One sentence giving a reason to write now, built only from the company's sourced hiring or
+/// funding facts. None when there is no such fact.
+pub fn why_now_sentence(pool: &Pool, company_id: &str) -> Option<String> {
+    let facts: Vec<_> = pool.company_facts(company_id).collect();
+    if let Some(h) = facts.iter().find(|f| f.fact_type == "hiring") {
+        let v = h.value.trim();
+        let n = norm(v);
+        return Some(if n.contains("open") || n.contains("roles") || n.contains("positions") {
+            "I saw that you have open roles listed on your site.".to_string()
+        } else {
+            format!("I saw that you are hiring in {v}.")
+        });
+    }
+    if let Some(s) = facts.iter().find(|f| f.fact_type == "stage") {
+        let round = match norm(&s.value).as_str() {
+            "seed" => "seed".to_string(),
+            "series a" => "Series A".to_string(),
+            "series b" => "Series B".to_string(),
+            other => other.to_string(),
+        };
+        return Some(format!("Congratulations on the {round} round."));
+    }
+    None
+}
+
+/// Short follow-up for a founder who has not replied. Same rule: only stored facts.
+pub fn follow_up(m: &Match, profile: &Profile, pool: &Pool, previous_subject: &str) -> (String, String) {
+    let mut lines = vec![format!("Hi {},", first_name(&m.founder.name)), String::new()];
+    let mut para = vec![format!("Following up on my note about {} from last week.", m.company.name)];
+    if let Some(s) = why_now_sentence(pool, &m.company.company_id) {
+        para.push(s);
+    }
+    lines.push(para.join(" "));
+    lines.push(String::new());
+    let ask = if profile.ask.trim().is_empty() { "a 15-minute call about joining the team" } else { profile.ask.trim() };
+    lines.push(format!("If now is a busy time, I understand. Would you still be open to {}?", ask.trim_end_matches(['?', '.'])));
+    lines.push(String::new());
+    lines.push("Best,".into());
+    lines.push(if profile.name.is_empty() { "[your name]".into() } else { profile.name.clone() });
+    let subject = if previous_subject.trim().is_empty() {
+        format!("Following up: {}", m.company.name)
+    } else if previous_subject.starts_with("Re: ") {
+        previous_subject.to_string()
+    } else {
+        format!("Re: {previous_subject}")
+    };
+    (subject, lines.join("\n"))
+}
+
 /// Template drafter: every sentence is assembled from a stored fact.
-pub fn template(m: &Match, profile: &Profile) -> (String, String) {
+pub fn template(m: &Match, profile: &Profile, pool: &Pool) -> (String, String) {
     let mut lines = vec![format!("Hi {},", first_name(&m.founder.name)), String::new()];
     let mut para = Vec::new();
     let subject = match hook(m) {
@@ -64,6 +113,9 @@ pub fn template(m: &Match, profile: &Profile) -> (String, String) {
         para.push(line);
     } else {
         para.push(format!("I have been following {}.", m.company.name));
+    }
+    if let Some(s) = why_now_sentence(pool, &m.company.company_id) {
+        para.push(s);
     }
     lines.push(para.join(" "));
     lines.push(String::new());
@@ -219,7 +271,7 @@ pub fn build(m: &Match, profile: &Profile, user_facts: &[UserFact], pool: &Pool,
 pub async fn with_model(m: &Match, profile: &Profile, user_facts: &[UserFact], pool: &Pool, llm: &Llm) -> Draft {
     let allowed = allowed_facts(m, profile, user_facts, pool);
     let facts_text = allowed.iter().map(|(k, v)| format!("- {k}: {v}")).collect::<Vec<_>>().join("\n");
-    let (t_subject, t_body) = template(m, profile);
+    let (t_subject, t_body) = template(m, profile, pool);
     let schema = json!({
         "type": "object",
         "properties": {"subject": {"type": "string"}, "body": {"type": "string"}},

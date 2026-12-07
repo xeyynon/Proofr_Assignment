@@ -74,6 +74,26 @@ fn now() -> String {
     format!("{y:04}-{m:02}-{d:02} {:02}:{:02} UTC", rem / 3600, (rem % 3600) / 60)
 }
 
+pub const FOLLOW_UP_DAYS: i64 = 7;
+
+fn days_now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64 / 86_400)
+        .unwrap_or(0)
+}
+
+/// Today's date (UTC) as YYYY-MM-DD.
+pub fn today() -> String {
+    date_in_days(0)
+}
+
+/// The date `n` days from today (UTC) as YYYY-MM-DD.
+pub fn date_in_days(n: i64) -> String {
+    let (y, m, d) = civil_from_days(days_now() + n);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
 /// Howard Hinnant's days-to-civil algorithm.
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
@@ -112,9 +132,40 @@ impl Store {
                founder_id TEXT PRIMARY KEY, stage TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
                follow_up TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS events (
-               id INTEGER PRIMARY KEY, founder_id TEXT NOT NULL, what TEXT NOT NULL, at TEXT NOT NULL);",
+               id INTEGER PRIMARY KEY, founder_id TEXT NOT NULL, what TEXT NOT NULL, at TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS account (
+               id INTEGER PRIMARY KEY CHECK (id = 1), plan TEXT NOT NULL DEFAULT 'free');
+             INSERT OR IGNORE INTO account (id) VALUES (1);
+             CREATE TABLE IF NOT EXISTS usage (
+               month TEXT PRIMARY KEY, drafts INTEGER NOT NULL DEFAULT 0);",
         )?;
         Ok(Store { conn })
+    }
+
+    pub fn plan(&self) -> String {
+        self.conn
+            .query_row("SELECT plan FROM account WHERE id=1", [], |r| r.get(0))
+            .unwrap_or_else(|_| "free".into())
+    }
+
+    pub fn set_plan(&self, plan: &str) -> anyhow::Result<()> {
+        self.conn.execute("UPDATE account SET plan=?1 WHERE id=1", params![plan])?;
+        Ok(())
+    }
+
+    /// Drafts written this calendar month (UTC); regenerations count, as on Mapped.
+    pub fn drafts_this_month(&self) -> i64 {
+        self.conn
+            .query_row("SELECT drafts FROM usage WHERE month=?1", params![&today()[..7]], |r| r.get(0))
+            .unwrap_or(0)
+    }
+
+    pub fn count_draft(&self) -> anyhow::Result<()> {
+        self.conn.execute(
+            "INSERT INTO usage (month,drafts) VALUES (?1,1) ON CONFLICT(month) DO UPDATE SET drafts=drafts+1",
+            params![&today()[..7]],
+        )?;
+        Ok(())
     }
 
     pub fn profile(&self) -> Profile {
@@ -267,11 +318,24 @@ impl Store {
              ON CONFLICT(founder_id) DO UPDATE SET stage=?2, updated_at=?3",
             params![founder_id, stage, t],
         )?;
+        if stage == "Sent" {
+            // A follow-up is due a week after sending, unless the user already picked a date.
+            self.conn.execute(
+                "UPDATE outreach SET follow_up=?2 WHERE founder_id=?1 AND follow_up=''",
+                params![founder_id, date_in_days(FOLLOW_UP_DAYS)],
+            )?;
+        }
         self.log(founder_id, &format!("Stage: {stage}"))
     }
 
     pub fn update_outreach(&self, founder_id: &str, stage: &str, note: &str, follow_up: &str) -> anyhow::Result<()> {
         let before = self.outreach(founder_id);
+        let follow_up = if stage == "Sent" && follow_up.is_empty() && before.as_ref().map(|b| b.stage != "Sent").unwrap_or(true) {
+            date_in_days(FOLLOW_UP_DAYS)
+        } else {
+            follow_up.to_string()
+        };
+        let follow_up = follow_up.as_str();
         let t = now();
         self.conn.execute(
             "INSERT INTO outreach (founder_id,stage,note,follow_up,updated_at) VALUES (?1,?2,?3,?4,?5)
