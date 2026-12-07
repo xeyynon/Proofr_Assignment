@@ -132,6 +132,7 @@ pub fn routes() -> Router<Shared> {
 struct SigninPage {
     google_ready: bool,
     msg: String,
+    err: bool,
 }
 
 #[derive(Template)]
@@ -142,6 +143,8 @@ struct PrivacyPage {}
 struct MsgQuery {
     #[serde(default)]
     msg: String,
+    #[serde(default)]
+    err: String,
 }
 
 fn google_client() -> Option<(String, String)> {
@@ -160,7 +163,7 @@ fn signin_redirect_uri() -> String {
 }
 
 async fn signin(Query(q): Query<MsgQuery>) -> Response {
-    page(SigninPage { google_ready: google_client().is_some(), msg: q.msg.chars().take(300).collect() })
+    page(SigninPage { google_ready: google_client().is_some(), msg: q.msg.chars().take(300).collect(), err: q.err == "1" })
 }
 
 async fn privacy() -> Response {
@@ -168,7 +171,7 @@ async fn privacy() -> Response {
 }
 
 fn to_signin(msg: &str) -> Response {
-    Redirect::to(&format!("/signin?msg={}", urlencode(msg))).into_response()
+    Redirect::to(&format!("/signin?err=1&msg={}", urlencode(msg))).into_response()
 }
 
 /// Start a session for `key` and send the visitor to `to`, with the session cookie set.

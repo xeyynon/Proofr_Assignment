@@ -45,3 +45,5 @@
   .si-card { border: 1px solid CanvasText; }
   .si-or::before, .si-or::after { border-top-color: CanvasText; }
 }
+
+.si-card .notice.is-error { border-color: var(--status-warn-ink); }

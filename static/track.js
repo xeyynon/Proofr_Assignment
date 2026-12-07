@@ -73,9 +73,12 @@
   function say(msg, failed) {
     var s = $("#board-status");
     if (!s) return;
-    s.className = failed ? "notice" : "sr-only";
+    s.className = failed ? "notice is-error" : "sr-only";
     s.textContent = "";
-    setTimeout(function () { s.textContent = msg; }, 30);
+    setTimeout(function () {
+      if (failed) { s.innerHTML = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z M8 6.5v3.2 M8 11.6v.1"/></svg><span></span>'; s.lastChild.textContent = msg; }
+      else s.textContent = msg;
+    }, 30);
   }
 
   // Re-read /track and swap the given parts in place.

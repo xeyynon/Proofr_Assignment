@@ -5,7 +5,7 @@
   <h1>Review and send</h1>
   <p class="lede">Every draft is built from stored facts, and any sentence no fact supports is flagged before you send.</p>
 </div>
-{% if !limit_note.is_empty() %}<p class="notice" role="status">{{ limit_note|safe }}</p>{% endif %}
+{% if !limit_note.is_empty() %}<p class="notice is-error" role="alert"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z M8 6.5v3.2 M8 11.6v.1"/></svg><span>{{ limit_note|safe }}</span></p>{% endif %}
 {% if queue.is_empty() %}
 <div class="empty"><h2>No drafts yet</h2><p class="secondary">Select founders on the People screen and draft their emails.</p><a class="btn primary" href="/people">Choose founders</a></div>
 {% else %}
@@ -26,6 +26,7 @@
       {% let smtp = smtp_ready %}
       {% let demo = nav.demo_mode %}
       {% let note = "" %}
+      {% let note_err = false %}
       {% let model_ok = nav.model_ok %}
       {% let pro = nav.pro %}
       {% include "draft_inner.html" %}

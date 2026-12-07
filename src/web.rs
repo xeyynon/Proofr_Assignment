@@ -33,8 +33,12 @@ pub(crate) fn page<T: Template>(t: T) -> Response {
     }
 }
 
+/// The warning triangle every error carries, so an error never relies on colour alone.
+pub(crate) const WARN_ICON: &str = "<svg class=\"icon\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M8 2l6.5 11.5h-13z M8 6.5v3.2 M8 11.6v.1\"/></svg>";
+
+/// One look for every error (owner's request, 2026-12-07): warn ink, outline, icon, role=alert.
 pub(crate) fn err(msg: impl std::fmt::Display) -> Response {
-    (StatusCode::BAD_REQUEST, Html(format!("<p class=\"error\" role=\"alert\">{}</p>", askama_escape(&msg.to_string())))).into_response()
+    (StatusCode::BAD_REQUEST, Html(format!("<p class=\"error\" role=\"alert\">{WARN_ICON}<span>{}</span></p>", askama_escape(&msg.to_string())))).into_response()
 }
 
 fn askama_escape(s: &str) -> String {
@@ -412,7 +416,7 @@ pub async fn load_sample(State(app): State<Shared>) -> Response {
         if has_work && !s.is_sample() {
             drop(s);
             return Redirect::to(
-                "/background?msg=The+sample+profile+would+replace+your+own+drafts%2C+tracking+and+CV%2C+so+it+was+not+loaded.+Use+%22Delete+my+data%22+first+if+you+really+want+it.",
+                "/background?err=1&msg=The+sample+profile+would+replace+your+own+drafts%2C+tracking+and+CV%2C+so+it+was+not+loaded.+Use+%22Delete+my+data%22+first+if+you+really+want+it.",
             )
             .into_response();
         }
@@ -535,7 +539,7 @@ pub struct ProfileForm {
 
 pub async fn save_profile(State(app): State<Shared>, Form(f): Form<ProfileForm>) -> Response {
     if public_demo() && !crate::auth::in_private_space() {
-        return Redirect::to(&format!("/background?msg={}", mail::urlencode(PUBLIC_DEMO_MSG))).into_response();
+        return Redirect::to(&format!("/background?err=1&msg={}", mail::urlencode(PUBLIC_DEMO_MSG))).into_response();
     }
     if let Err(e) = apply_profile(&app, &f) {
         return err(e);
@@ -897,6 +901,8 @@ struct DraftPartial {
     smtp_ready: bool,
     demo_mode: bool,
     note: String,
+    /// The note reports a problem (shown like every other error).
+    note_err: bool,
 }
 
 fn draft_view(app: &App, d: Draft) -> DraftView {
@@ -1048,17 +1054,18 @@ async fn generate_one(app: &App, founder_id: &str, use_model: bool) -> Result<Dr
 }
 
 pub async fn generate(State(app): State<Shared>, Path(id): Path<String>, Form(g): Form<GenForm>) -> Response {
-    let (d, note) = match generate_one(&app, &id, g.mode == "model").await {
-        Ok(d) => (d, String::new()),
+    let (d, note, note_err) = match generate_one(&app, &id, g.mode == "model").await {
+        Ok(d) => (d, String::new(), false),
         Err(e) => match app.store.lock().unwrap().draft(&id) {
-            Some(existing) => (existing, e.message()),
-            None => return (StatusCode::OK, Html(format!("<p class=\"notice\" role=\"status\">{}</p>", e.message()))).into_response(),
+            Some(existing) => (existing, e.message(), true),
+            // 200 so htmx swaps it in where the draft would go; the message is a trusted constant.
+            None => return (StatusCode::OK, Html(format!("<p class=\"error\" role=\"alert\">{WARN_ICON}<span>{}</span></p>", e.message()))).into_response(),
         },
     };
     let v = draft_view(&app, d);
     page(DraftPartial {
             v,
-            model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: crate::google::can_send(&app), demo_mode: app.mailer.demo_mode, note })
+            model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: crate::google::can_send(&app), demo_mode: app.mailer.demo_mode, note, note_err })
 }
 
 pub async fn bulk_draft(State(app): State<Shared>, body: String) -> Response {
@@ -1133,7 +1140,7 @@ pub async fn save_draft(State(app): State<Shared>, Path(id): Path<String>, Form(
     let v = draft_view(&app, d);
     page(DraftPartial {
             v,
-            model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: crate::google::can_send(&app), demo_mode: app.mailer.demo_mode, note: "Saved and re-checked.".into() })
+            model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: crate::google::can_send(&app), demo_mode: app.mailer.demo_mode, note: "Saved and re-checked.".into(), note_err: false })
 }
 
 #[derive(Deserialize)]
@@ -1187,6 +1194,7 @@ pub async fn send(State(app): State<Shared>, Path(id): Path<String>, Form(f): Fo
             smtp_ready: crate::google::can_send(&app),
             demo_mode: app.mailer.demo_mode,
             note: "Some sentences are not backed by a stored fact. Edit them, or tick the box to confirm they are true.".into(),
+            note_err: true,
         });
     }
     let (profile_email, attachment) = {
@@ -1211,6 +1219,7 @@ pub async fn send(State(app): State<Shared>, Path(id): Path<String>, Form(f): Fo
         app.mailer.send(&v.to, &profile_email, &v.founder_name, &d.subject, &d.body, attachment).await
     };
     let via = if gmail { " through Gmail" } else { "" };
+    let note_err = result.is_err();
     let note = match result {
         Ok(mail::Outcome::Sent { to }) => {
             let s = app.store.lock().unwrap();
@@ -1235,7 +1244,7 @@ pub async fn send(State(app): State<Shared>, Path(id): Path<String>, Form(f): Fo
     let v = draft_view(&app, d);
     page(DraftPartial {
             v,
-            model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: crate::google::can_send(&app), demo_mode: app.mailer.demo_mode, note })
+            model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: crate::google::can_send(&app), demo_mode: app.mailer.demo_mode, note, note_err })
 }
 
 #[derive(Deserialize)]
@@ -1254,10 +1263,11 @@ pub async fn set_attach(State(app): State<Shared>, Path(id): Path<String>, Form(
         d
     };
     let v = draft_view(&app, d);
+    let note_err = v.cv_name.is_empty();
     let note = if v.cv_name.is_empty() { "No CV file stored yet." } else if on { "CV will be attached." } else { "CV will not be attached." };
     page(DraftPartial {
             v,
-            model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: crate::google::can_send(&app), demo_mode: app.mailer.demo_mode, note: note.into() })
+            model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: crate::google::can_send(&app), demo_mode: app.mailer.demo_mode, note: note.into(), note_err })
 }
 
 /// Pro: replace the draft with a short follow-up and open it in review.
@@ -1383,6 +1393,7 @@ pub async fn prep(State(app): State<Shared>, Path(id): Path<String>) -> Response
 struct PlanPage {
     nav: Nav,
     note: String,
+    note_err: bool,
     passes: &'static [Pass],
     student: bool,
     email: String,
@@ -1393,6 +1404,8 @@ struct PlanPage {
 
 #[derive(Deserialize, Default)]
 pub struct PlanQuery {
+    #[serde(default)]
+    err: String,
     #[serde(default)]
     need: String,
     #[serde(default)]
@@ -1414,7 +1427,8 @@ pub async fn plan(State(app): State<Shared>, Query(q): Query<PlanQuery>) -> Resp
         let s = app.store.lock().unwrap();
         (s.profile().email, s.invite_code(), s.redeemed_code(), s.bonus_drafts())
     };
-    page(PlanPage { nav, note, passes: PASSES, student: is_student_email(&email), email, invite_code, redeemed, bonus })
+    let note_err = q.err == "1" || q.limit == "1";
+    page(PlanPage { nav, note, note_err, passes: PASSES, student: is_student_email(&email), email, invite_code, redeemed, bonus })
 }
 
 #[derive(Deserialize)]
@@ -1427,14 +1441,14 @@ pub async fn buy_pass(State(app): State<Shared>, Form(f): Form<BuyForm>) -> Resp
     let Some(p) = PASSES.iter().find(|p| p.kind == f.pass) else { return err("Unknown pass.") };
     let s = app.store.lock().unwrap();
     let price = if is_student_email(&s.profile().email) { p.student_price } else { p.price };
-    let msg = match s.start_pass(p.kind, p.days) {
-        Ok(until) => format!(
+    let (msg, failed) = match s.start_pass(p.kind, p.days) {
+        Ok(until) => (format!(
             "{} started, valid until {until}. In the real app this is a \u{20b9}{price} UPI payment; in this demo no money moved. It will not renew by itself.",
             p.name
-        ),
-        Err(e) => format!("Could not start the pass: {e}"),
+        ), false),
+        Err(e) => (format!("Could not start the pass: {e}"), true),
     };
-    Redirect::to(&format!("/plan?msg={}", mail::urlencode(&msg))).into_response()
+    Redirect::to(&format!("/plan?{}msg={}", if failed { "err=1&" } else { "" }, mail::urlencode(&msg))).into_response()
 }
 
 pub async fn end_pass(State(app): State<Shared>) -> Response {
@@ -1450,16 +1464,16 @@ pub struct RedeemForm {
 pub async fn redeem(State(app): State<Shared>, Form(f): Form<RedeemForm>) -> Response {
     let code = f.code.trim().to_uppercase();
     let ok_shape = code.starts_with("SANJOG-") && code.len() == 12;
-    let msg = if !ok_shape {
-        "That does not look like an invite code (SANJOG- and 5 letters or digits).".to_string()
+    let (msg, failed) = if !ok_shape {
+        ("That does not look like an invite code (SANJOG- and 5 letters or digits).".to_string(), true)
     } else {
         match app.store.lock().unwrap().redeem(&code, INVITE_BONUS) {
-            Ok(true) => format!("Code accepted: {INVITE_BONUS} extra free drafts for you this month. (Demo: with no accounts here, the code's owner is not credited.)"),
-            Ok(false) => "You have already used an invite code, or this is your own code.".to_string(),
-            Err(e) => format!("Could not redeem: {e}"),
+            Ok(true) => (format!("Code accepted: {INVITE_BONUS} extra free drafts for you this month. (Demo: with no accounts here, the code's owner is not credited.)"), false),
+            Ok(false) => ("You have already used an invite code, or this is your own code.".to_string(), true),
+            Err(e) => (format!("Could not redeem: {e}"), true),
         }
     };
-    Redirect::to(&format!("/plan?msg={}", mail::urlencode(&msg))).into_response()
+    Redirect::to(&format!("/plan?{}msg={}", if failed { "err=1&" } else { "" }, mail::urlencode(&msg))).into_response()
 }
 
 // ---------- Screen 5: track ----------

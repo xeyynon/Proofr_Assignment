@@ -154,7 +154,9 @@ textarea { resize: vertical; }
 .textlink { background: none; border: none; padding: 0; font: inherit; color: var(--link); text-decoration: underline; cursor: pointer; }
 .textlink.warn { color: var(--status-warn-ink); }
 .notice { background: var(--surface-card); border-radius: var(--radius); padding: var(--s3) var(--s4); margin: 0 0 var(--s4); }
-.error { color: var(--status-warn-ink); }
+/* One look for every error (2026-12-07): warn ink, outline, warning icon, never colour alone. */
+.error { display: flex; gap: var(--s2); align-items: flex-start; margin: 0 0 var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--status-warn-ink); border-radius: var(--radius); background: var(--surface-card); color: var(--status-warn-ink); font-weight: 600; }
+.error .icon, .alerts .icon { flex-shrink: 0; margin-top: 0.15em; }
 .empty { padding: var(--s6) 0; max-width: 60ch; }
 .empty h2 { margin-bottom: var(--s1); }
 .htmx-indicator { display: none; }
@@ -283,7 +285,7 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 
 /* Audit fixes 2026-12-07 */
 .alerts { display: none; margin: var(--s4) var(--s5) 0; padding: var(--s3) var(--s4); border-radius: var(--radius); background: var(--surface-card); color: var(--status-warn-ink); font-weight: 600; border: 1px solid var(--status-warn-ink); }
-.alerts.show { display: block; }
+.alerts.show { display: flex; gap: var(--s2); align-items: flex-start; }
 .sample-banner { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; justify-content: space-between; margin: var(--s4) var(--s5) 0; padding: var(--s3) var(--s4); background: var(--surface-card); border-radius: var(--radius); }
 .sample-start { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; margin: 0 0 var(--s4); }
 .danger-zone { margin-top: var(--s6); }
@@ -535,3 +537,4 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 .field-error { display: flex; gap: var(--s2); align-items: flex-start; margin: 0 0 var(--s3); color: var(--status-warn-ink); font-weight: 600; font-size: 0.95rem; }
 .field-error[hidden] { display: none; }
 #cv-form [aria-invalid="true"] { border-color: var(--status-warn-ink); outline: 2px solid var(--status-warn-ink); outline-offset: 2px; }
+[aria-invalid="true"] { border-color: var(--status-warn-ink) !important; outline: 2px solid var(--status-warn-ink); outline-offset: 2px; }

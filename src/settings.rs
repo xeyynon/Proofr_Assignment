@@ -36,6 +36,8 @@ struct SettingsPage {
     redirect_uri: String,
     /// Result of the last Google connect or disconnect, shown once at the top.
     msg: String,
+    /// The message reports a problem.
+    msg_err: bool,
 }
 
 /// The part of an address before "@", so the page never shows a full login.
@@ -79,6 +81,7 @@ async fn settings(State(app): State<Shared>, Query(q): Query<std::collections::H
         invite_code,
         google,
         redirect_uri: google::redirect_uri(),
+        msg_err: q.get("err").map(|e| e == "1").unwrap_or(false),
         msg: q.get("msg").map(|m| m.trim().chars().take(300).collect()).unwrap_or_default(),
     })
 }

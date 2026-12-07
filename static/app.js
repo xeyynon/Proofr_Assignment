@@ -192,7 +192,8 @@
     if (!box) return;
     var doc = new DOMParser().parseFromString(e.detail.xhr.responseText || "", "text/html");
     var text = (doc.body.textContent || "").trim() || "Something went wrong on the server. Try again.";
-    box.textContent = text;
+    box.innerHTML = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z M8 6.5v3.2 M8 11.6v.1"/></svg><span></span>';
+    box.lastChild.textContent = text;
     box.classList.add("show");
   });
   document.addEventListener("htmx:beforeRequest", function () {
@@ -491,4 +492,45 @@ document.addEventListener("click", function (e) {
   }, true);
   document.addEventListener("change", function (e) { var f = e.target.closest && e.target.closest("#cv-form"); if (f) clear(f); });
   document.addEventListener("input", function (e) { var f = e.target.closest && e.target.closest("#cv-form"); if (f && e.target.name === "cv_text" && e.target.value.trim().length >= MIN) clear(f); });
+})();
+
+// Every form error looks the same (owner's request, 2026-12-07): instead of the browser's own
+// validation bubble, show the field's message inline in the error style and mark the field.
+(function () {
+  var ICON = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z M8 6.5v3.2 M8 11.6v.1"/></svg>';
+  function slot(el) {
+    var id = (el.id || el.name || "f") + "-invalid";
+    var box = document.getElementById(id);
+    if (!box) {
+      box = document.createElement("p");
+      box.className = "field-error";
+      box.id = id;
+      box.setAttribute("role", "alert");
+      var anchor = el.closest("label") || el;
+      anchor.insertAdjacentElement("afterend", box);
+      var d = el.getAttribute("aria-describedby");
+      el.setAttribute("aria-describedby", (d ? d + " " : "") + id);
+    }
+    return box;
+  }
+  var first = null;
+  document.addEventListener("invalid", function (e) {
+    var el = e.target;
+    if (!el || !el.form) return;
+    e.preventDefault(); // no browser bubble
+    var box = slot(el);
+    box.innerHTML = ICON + "<span></span>";
+    box.lastChild.textContent = el.validationMessage || "Check this field.";
+    box.hidden = false;
+    el.setAttribute("aria-invalid", "true");
+    if (!first) { first = el; setTimeout(function () { if (first) first.focus(); first = null; }, 0); }
+  }, true);
+  function clearField(el) {
+    if (!el || el.getAttribute("aria-invalid") !== "true" || !el.checkValidity || !el.checkValidity()) return;
+    el.removeAttribute("aria-invalid");
+    var box = document.getElementById((el.id || el.name || "f") + "-invalid");
+    if (box) box.hidden = true;
+  }
+  document.addEventListener("input", function (e) { clearField(e.target); });
+  document.addEventListener("change", function (e) { clearField(e.target); });
 })();

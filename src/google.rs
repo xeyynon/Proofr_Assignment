@@ -163,6 +163,11 @@ fn settings_msg(msg: &str) -> Response {
     Redirect::to(&format!("/settings?msg={}", urlencode(msg))).into_response()
 }
 
+/// Same as settings_msg, shown as an error.
+fn settings_err(msg: &str) -> Response {
+    Redirect::to(&format!("/settings?err=1&msg={}", urlencode(msg))).into_response()
+}
+
 // ---------- OAuth state ----------
 
 pub(crate) fn states() -> &'static Mutex<HashMap<String, u64>> {
@@ -201,13 +206,13 @@ pub fn auth_url(client_id: &str, redirect: &str, state: &str) -> String {
 
 async fn start() -> Response {
     let Some((client_id, _)) = client() else {
-        return settings_msg(
+        return settings_err(
             "Google is not set up on this server. Create an OAuth client (Web application) in Google Cloud, add the redirect URI shown here, put GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env, then restart the app.",
         );
     };
     let state = match random_hex(16) {
         Ok(s) => s,
-        Err(_) => return settings_msg("Could not start Google sign-in: no random source on this server."),
+        Err(_) => return settings_err("Could not start Google sign-in: no random source on this server."),
     };
     put_state(&mut states().lock().unwrap(), &state, now_secs());
     Redirect::to(&auth_url(&client_id, &redirect_uri(), &state)).into_response()
@@ -228,9 +233,9 @@ async fn callback(State(app): State<Shared>, Query(q): Query<CallbackQuery>) -> 
         // Spend the state so it cannot be replayed; the error itself needs no proof.
         take_state(&mut states().lock().unwrap(), &q.state, now_secs());
         return if q.error == "access_denied" {
-            settings_msg("Google sign-in was cancelled, so nothing was connected.")
+            settings_err("Google sign-in was cancelled, so nothing was connected.")
         } else {
-            settings_msg("Google sign-in did not finish, so nothing was connected. Try again.")
+            settings_err("Google sign-in did not finish, so nothing was connected. Try again.")
         };
     }
     if !take_state(&mut states().lock().unwrap(), &q.state, now_secs()) {
@@ -240,7 +245,7 @@ async fn callback(State(app): State<Shared>, Query(q): Query<CallbackQuery>) -> 
         return (StatusCode::BAD_REQUEST, "Google did not return a sign-in code. Start again from Settings.").into_response();
     }
     let Some((client_id, secret)) = client() else {
-        return settings_msg("Google is not set up on this server.");
+        return settings_err("Google is not set up on this server.");
     };
     match connect(&app, &q.code, &client_id, &secret).await {
         Ok((email, granted)) => {
@@ -248,13 +253,13 @@ async fn callback(State(app): State<Shared>, Query(q): Query<CallbackQuery>) -> 
             if missing.is_empty() {
                 settings_msg(&format!("Connected as {email}"))
             } else {
-                settings_msg(&format!(
+                settings_err(&format!(
                     "Connected as {email}, but Google did not allow {}. Disconnect, then connect again and tick every box.",
                     missing.join(" or ")
                 ))
             }
         }
-        Err(e) => settings_msg(&format!("Could not connect Google: {e}")),
+        Err(e) => settings_err(&format!("Could not connect Google: {e}")),
     }
 }
 
@@ -336,7 +341,7 @@ async fn disconnect(State(app): State<Shared>) -> Response {
     if forget(&app).await {
         settings_msg("Google disconnected. Sanjog no longer holds any Google tokens.")
     } else {
-        settings_msg(&format!("Google disconnected here and its tokens were deleted. {REVOKE_UNCONFIRMED}"))
+        settings_err(&format!("Google disconnected here and its tokens were deleted. {REVOKE_UNCONFIRMED}"))
     }
 }
 

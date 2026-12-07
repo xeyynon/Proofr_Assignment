@@ -5,7 +5,7 @@
   <h1>Settings</h1>
   <p class="lede">What this copy of Sanjog knows about you, how it sends, and the few things you can change here.</p>
 </div>
-{% if !msg.is_empty() %}<p class="notice" role="status">{{ msg }}</p>{% endif %}
+{% if !msg.is_empty() %}{% if msg_err %}<p class="notice is-error" role="alert"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z M8 6.5v3.2 M8 11.6v.1"/></svg><span>{{ msg }}</span></p>{% else %}<p class="notice" role="status">{{ msg }}</p>{% endif %}{% endif %}
 
 <div class="settings">
   <section class="panel" aria-labelledby="set-account">
