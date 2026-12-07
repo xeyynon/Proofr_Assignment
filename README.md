@@ -19,11 +19,42 @@ Screenshots use a synthetic test profile ("Asha Test") against the real founder 
 ```bash
 git clone https://github.com/xeyynon/Proofr_Assignment.git
 cd Proofr_Assignment
-cp .env.example .env        # optional: Gmail app password for real test sends
+cp .env.example .env        # optional: Google sign-in or an SMTP app password for real test sends
 docker compose up --build   # http://localhost:8080
 ```
 
-The app works at once in **template mode** (no model). The `model-pull` service downloads Qwen3.5 4B (about 3.4 GB) into the `ollama` container in the background; reading CVs and rewriting drafts with the model switch on when it is ready. No API keys are needed anywhere.
+The app works at once in **template mode** (no model). The `model-pull` service downloads Qwen3.5 4B (about 3.4 GB) into the `ollama` container in the background; reading CVs and rewriting drafts with the model switch on when it is ready. No API keys are needed to run it.
+
+The app listens on this computer only (`127.0.0.1:8080`). It has no login, so it also refuses form posts that come from any other website.
+
+## Connect Gmail and Google Calendar (optional)
+
+With Google connected, test emails go out through your own Gmail, and "Schedule a call" puts an event with a Google Meet link on your calendar. Sanjog asks Google for two things only, sending email and adding calendar events. It never reads your inbox. Without Google, sending uses SMTP or your mail app, and a call can still be added from an `.ics` file or a Google Calendar link.
+
+Google needs the person running Sanjog to register it once. This takes about 10 minutes in the [Google Cloud console](https://console.cloud.google.com/):
+
+1. **Create a project**, for example `sanjog-demo`.
+2. **Enable two APIs:** APIs & Services → Library → **Gmail API** → Enable, then **Google Calendar API** → Enable.
+3. **Set up the consent screen:** Google Auth Platform → Get started. Give an app name (Sanjog) and your support email. Choose **External**, add a contact email, accept the policy and create.
+4. **Add yourself as a test user:** Audience → Test users → Add users → your Gmail address → Save. While the app is in Testing, only listed test users can connect.
+5. **Create the OAuth client:** Clients → Create client → Application type **Web application**. Under *Authorised redirect URIs*, add:
+   ```
+   http://localhost:8080/oauth/google/callback
+   ```
+6. **Copy the keys into `.env`.** Paste the Client ID and Client secret with no quotes around them:
+   ```
+   GOOGLE_CLIENT_ID=1234-abc.apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=GOCSPX-...
+   GOOGLE_REDIRECT_URI=http://localhost:8080/oauth/google/callback
+   ```
+   `.env` is gitignored. If you click "Download JSON", the file is ignored too (`client_secret*.json`), but keep it out of the project folder anyway.
+7. **Restart:** `docker compose up --build --force-recreate app`. For development, use `bash scripts/dev.sh`.
+8. **Connect:** open Settings → **Connect Google** and pick the test-user account. Google warns "Google hasn't verified this app"; that is expected in Testing, so click **Continue**. Tick **both** boxes (send email, calendar events), then Continue. Settings then shows "Connected as …". If a box was left unticked, it says which one.
+
+Then:
+- In demo mode, a test send through Gmail goes only to the connected Gmail address.
+- **Disconnect Google** in Settings revokes the grant at Google and deletes the tokens. **Delete my data** does the same.
+- If you run Sanjog on another port, change the redirect URI in both places (Google Cloud and `.env`).
 
 ## How it works
 
@@ -40,6 +71,7 @@ The app works at once in **template mode** (no model). The `model-pull` service 
 - **Follow-ups:** marking an email Sent sets a follow-up 7 days later. Due ones rise to the top of Track, and "Draft follow-up" writes a short fact-checked nudge.
 - **Call prep sheet:** a printable page per founder with what you share, why now, their background, your one-line pitch, questions built from their facts, and sources.
 - **CV attached:** your uploaded CV goes with each test send, with a per-draft "Don't attach" switch. The screen says plainly when a mail-app link can't carry the file.
+- **Gmail and Google Calendar:** send through your own Gmail and book a call as a calendar event with a Meet link (see *Connect Gmail and Google Calendar* above). The founder is never invited in demo mode.
 - **Settings and Ctrl+K:** a Settings page shows how the app is set up (never the SMTP password). A command palette (Ctrl+K) jumps to any step or founder.
 - **Priced for India:** Free gives 10 drafts a month, forever. A Week pass (₹79) or Month pass (₹199) unlocks everything and never renews by itself. Students pay half (₹39 / ₹99), invites earn both people 5 drafts, and prices include GST. Checkout is UPI-first; in this demo no payment is connected, and the pass starts locally.
 
@@ -51,7 +83,7 @@ The app works at once in **template mode** (no model). The `model-pull` service 
 
 ## Stack
 
-Rust (axum 0.8, Askama, rusqlite with bundled SQLite, lettre, reqwest) · htmx 2.0.11, vendored · plain CSS with light and dark tokens · Ollama + Qwen3.5 4B, optional. One binary in a 148 MB image, ₹0 to run locally.
+Rust (axum 0.8, Askama, rusqlite with bundled SQLite, lettre, reqwest) · Gmail and Google Calendar APIs over OAuth 2.0, optional · htmx 2.0.11, vendored · plain CSS with light and dark tokens · Ollama + Qwen3.5 4B, optional. One binary in a 148 MB image, ₹0 to run locally.
 
 ## Development
 
@@ -64,5 +96,6 @@ bash scripts/dev.sh test   # unit tests
 
 - The pool is small and hand-checked, and dated to the week it was built.
 - Ranking weights are hand-set; there is no reply data to learn them from yet.
-- Replies are not read from your inbox (that needs OAuth), so you set the stage yourself.
+- Replies are not read from your inbox: Sanjog asks Google only to send, so you set the stage yourself.
+- The Google app stays in Google's Testing mode: only test users you list can connect, until Google verifies it.
 - On a laptop CPU the model takes tens of seconds per draft.
