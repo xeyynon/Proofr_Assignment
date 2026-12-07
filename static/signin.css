@@ -1,0 +1,47 @@
+/* Sign-in and privacy pages (hosted demo). Only semantic tokens from tokens.css (UI-28);
+   text uses the named styles from app.css (UI-118): h1 = heading-1, h2 = heading-2, .brand, .caption-1. */
+.si { display: flex; justify-content: center; }
+.si-main {
+  width: 100%; max-width: calc(420px + 2 * var(--s4));
+  padding: var(--s7) var(--s4) var(--s6);
+  display: flex; flex-direction: column; gap: var(--s5);
+}
+.si-card {
+  background: var(--surface-card); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card); padding: var(--s6) var(--s5);
+}
+.si-brand {
+  margin: 0 0 var(--s5);
+}
+.si-lede { margin: 0 0 var(--s5); color: var(--text-secondary); }
+.si-card .notice { border: 1px solid var(--border-subtle); }
+
+.si-block .btn.wide { margin-top: 0; white-space: normal; text-align: center; }
+.si-block .caption-1 { margin: var(--s2) 0 0; }
+.si-block form { margin: 0; }
+.si-g { width: 18px; height: 18px; flex-shrink: 0; fill: currentColor; }
+
+/* "or" divider: a rule on each side of the word */
+.si-or {
+  display: flex; align-items: center; gap: var(--s3); margin: var(--s5) 0;
+}
+.si-or::before, .si-or::after { content: ""; flex: 1; border-top: 1px solid var(--border-subtle); }
+
+.si-foot { text-align: center; }
+.si-foot p { margin: 0 0 var(--s2); }
+.si-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s2); }
+
+/* Privacy: same shell, wider reading column */
+.si-doc { max-width: calc(640px + 2 * var(--s4)); gap: 0; }
+.si-doc h2 { margin: var(--s5) 0 var(--s2); }
+.si-doc p { margin: 0 0 var(--s3); }
+.si-back a { display: inline-flex; align-items: center; min-height: 44px; }
+
+@media (max-width: 480px) {
+  .si-main { padding-top: var(--s5); }
+  .si-card { padding: var(--s5) var(--s4); }
+}
+@media (forced-colors: active) {
+  .si-card { border: 1px solid CanvasText; }
+  .si-or::before, .si-or::after { border-top-color: CanvasText; }
+}

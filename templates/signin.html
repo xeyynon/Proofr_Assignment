@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sign in | Sanjog</title>
+<script>try{var t=localStorage.getItem("fo:theme:v1");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<meta name="theme-color" content="#f1f0ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151514" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/tokens.css">
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/signin.css">
+</head>
+<body class="si">
+<main class="si-main">
+  <div class="si-card">
+    <p class="brand si-brand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7" class="logo-tile"/><g transform="translate(4 4)" class="logo-ink" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7.8 H22" stroke-linecap="butt"/><path d="M18 7.8 V23"/><path d="M9.6 7.8 C12.8 10 12.8 14 8.1 15"/><path d="M8.1 15 H18"/><path d="M5.2 13.6 C6 17.5 9.5 21 13 23"/><circle cx="18" cy="2.1" r="2.4" class="logo-dot"/></g></svg><span>Sanjog</span></p>
+    <h1>Sign in to Sanjog</h1>
+    <p class="si-lede">Cold emails to founders of Indian startups, where every sentence is backed by a source.</p>
+    {% if !msg.is_empty() %}<p class="notice" role="status">{{ msg }}</p>{% endif %}
+
+    <div class="si-block">
+      {% if google_ready %}
+      <a class="btn primary wide" href="/auth/google/start"><svg class="si-g" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M13.6 6.7H8.2v2.4h3.1c-.4 1.6-1.7 2.6-3.3 2.6a3.7 3.7 0 1 1 2.4-6.5l1.7-1.7A6.1 6.1 0 1 0 14.1 8c0-.5 0-.9-.1-1.3z"/></svg>Sign in with Google</a>
+      {% else %}
+      <button class="btn wide" type="button" disabled aria-describedby="g-off"><svg class="si-g" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M13.6 6.7H8.2v2.4h3.1c-.4 1.6-1.7 2.6-3.3 2.6a3.7 3.7 0 1 1 2.4-6.5l1.7-1.7A6.1 6.1 0 1 0 14.1 8c0-.5 0-.9-.1-1.3z"/></svg>Sign in with Google</button>
+      <p class="caption-1" id="g-off">Google sign-in is not set up on this server yet. Use the demo account below.</p>
+      {% endif %}
+      <p class="caption-1">Sanjog sees only your name and email address. Your space is private to you and is deleted when this demo server restarts.</p>
+    </div>
+
+    <p class="si-or caption-1">or</p>
+
+    <div class="si-block">
+      <form action="/auth/demo" method="post"><button class="btn wide" type="submit">Continue with a demo account</button></form>
+      <p class="caption-1">No sign-in. You get your own private copy, preloaded with the synthetic "Asha Test" sample profile.</p>
+    </div>
+  </div>
+
+  <footer class="si-foot caption-1">
+    <p class="si-links"><a href="/privacy">Privacy</a><span aria-hidden="true"> · </span><a href="https://github.com/xeyynon/Proofr_Assignment">Source code</a></p>
+    <p>Run it on your own computer for your CV, the local model and Gmail.</p>
+  </footer>
+</main>
+</body>
+</html>
