@@ -340,3 +340,12 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
   .btn:active { transform: none; }
   .side-toggle .icon { transition: none; }
 }
+
+/* CV attachment */
+.attach-slot { margin-top: var(--s2); }
+.attach { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); margin: 0; font-size: 0.9rem; color: var(--text-secondary); }
+.attach-text, .cv-file { min-width: 0; overflow-wrap: anywhere; }
+.attach-text a, .cv-file a { color: var(--link); }
+.attach .btn.small { margin-left: var(--s1); }
+/* Small buttons still meet the 44 px touch target on touch screens (UI-73; review finding 2026-12-07) */
+@media (pointer: coarse) { .btn.small { min-height: 44px; } }

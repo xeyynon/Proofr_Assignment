@@ -1,0 +1,18 @@
+{# CV attachment row for one draft. The toggle swaps only this row (hx-select), so unsaved editor text is left alone. #}
+<div class="attach-slot" id="attach-{{ v.d.founder_id }}" aria-live="polite">
+  <p class="attach" id="attach-row-{{ v.d.founder_id }}">
+    {% if v.cv_name.is_empty() %}
+    <span class="caption-1">No CV file stored. Upload your CV (PDF or text file) on <a href="/background">Background</a> to attach it to emails.</span>
+    {% else %}
+    {% if v.attach %}
+    <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 4.5l-5 5a1.4 1.4 0 0 0 2 2l5.5-5.5a2.8 2.8 0 0 0-4-4L3.5 7.5a4.2 4.2 0 0 0 6 6l4-4"/></svg>
+    <span class="attach-text">{% if smtp %}CV attached: {% else %}Will attach when sent through SMTP: {% endif %}<a href="/cv/file" target="_blank" rel="noopener">{{ v.cv_name }}</a> ({{ v.cv_kb }} KB){% if !smtp %}. With your mail app, attach it yourself{% endif %}</span>
+    <button class="btn small" id="attach-btn-{{ v.d.founder_id }}" type="button" hx-post="/drafts/{{ v.d.founder_id }}/attach" hx-vals='{"attach":"off"}' hx-target="#attach-{{ v.d.founder_id }}" hx-select="#attach-row-{{ v.d.founder_id }}" hx-swap="innerHTML">Don't attach</button>
+    {% else %}
+    <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 4.5l-5 5a1.4 1.4 0 0 0 2 2l5.5-5.5a2.8 2.8 0 0 0-4-4L3.5 7.5a4.2 4.2 0 0 0 6 6l4-4"/><path d="M2.5 2.5l11 11"/></svg>
+    <span class="attach-text">CV not attached</span>
+    <button class="btn small" id="attach-btn-{{ v.d.founder_id }}" type="button" hx-post="/drafts/{{ v.d.founder_id }}/attach" hx-vals='{"attach":"on"}' hx-target="#attach-{{ v.d.founder_id }}" hx-select="#attach-row-{{ v.d.founder_id }}" hx-swap="innerHTML">Attach CV</button>
+    {% endif %}
+    {% endif %}
+  </p>
+</div>

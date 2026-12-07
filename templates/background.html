@@ -18,6 +18,7 @@
         <textarea name="cv_text" rows="5" placeholder="Education, work, projects, skills"></textarea>
       </label>
       {% if p.cv_chars > 0 %}<p class="caption-1">A CV is stored ({{ p.cv_chars }} characters). Reading a new one replaces the facts taken from the old one.</p>{% endif %}
+      {% include "cv_file.html" %}
       <button class="btn {% if n_facts == 0 %}primary{% endif %}" type="submit">Read my CV</button>
     </form>
     {% if n_facts == 0 %}

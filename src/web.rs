@@ -315,15 +315,29 @@ pub async fn upload_cv(State(app): State<Shared>, mut mp: Multipart) -> Response
     if text.trim().len() < 40 {
         return Redirect::to("/background?msg=Add+a+CV+PDF+or+paste+at+least+a+few+lines+of+profile+text.").into_response();
     }
+    let mut dropped_file = String::new();
     {
         let s = app.store.lock().unwrap();
         let _ = s.set_sample(false);
-        // Pasted text never creates or replaces the stored file; only an accepted PDF or .txt upload does.
-        if let Some((name, mime, bytes)) = &file {
-            let _ = s.save_cv_file(name, mime, bytes);
+        match &file {
+            // An accepted PDF or .txt upload becomes the file attached to emails.
+            Some((name, mime, bytes)) => {
+                let _ = s.save_cv_file(name, mime, bytes);
+            }
+            // Pasted text replaces the CV, so an older uploaded file no longer matches it: drop it
+            // rather than attach a file the facts did not come from (review finding, 2026-12-07).
+            None => {
+                if let Some(old) = s.cv_file_meta() {
+                    let _ = s.delete_cv_file();
+                    dropped_file = old.filename;
+                }
+            }
         }
     }
-    let msg = ingest_cv(&app, text).await;
+    let mut msg = ingest_cv(&app, text).await;
+    if !dropped_file.is_empty() {
+        msg.push_str(&format!(" Your earlier file {dropped_file} was removed because the pasted text replaces it; upload a PDF to attach a CV to emails."));
+    }
     Redirect::to(&format!("/background?msg={}", mail::urlencode(&msg))).into_response()
 }
 
@@ -1390,5 +1404,53 @@ pub fn cat_label(cat: &str) -> &'static str {
         "interest" => "Interest",
         "skill" => "Skill",
         _ => "Fact",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    fn test_app() -> Arc<App> {
+        Arc::new(App {
+            pool: Pool::default(),
+            store: Mutex::new(Store::open(":memory:").unwrap()),
+            llm: Llm::from_env(),
+            mailer: mail::Mailer::from_env(),
+            reading: AtomicBool::new(false),
+        })
+    }
+
+    /// Run `check_quota` on its own thread so a deadlock fails the test instead of hanging it.
+    fn quota_within_5s(app: &Arc<App>) -> Result<(), NoDraft> {
+        let (tx, rx) = mpsc::channel();
+        let a = app.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(check_quota(&a));
+        });
+        rx.recv_timeout(Duration::from_secs(5)).expect("check_quota deadlocked on the store lock")
+    }
+
+    #[test]
+    fn free_quota_check_returns_and_stops_at_the_cap() {
+        let app = test_app();
+        for _ in 0..FREE_DRAFTS {
+            assert!(quota_within_5s(&app).is_ok());
+            app.store.lock().unwrap().count_draft().unwrap();
+        }
+        assert!(matches!(quota_within_5s(&app), Err(NoDraft::Limit)));
+    }
+
+    #[test]
+    fn invite_code_raises_the_free_cap_by_five() {
+        let app = test_app();
+        assert!(app.store.lock().unwrap().redeem("SANJOG-FRIEND", INVITE_BONUS).unwrap());
+        for _ in 0..(FREE_DRAFTS + INVITE_BONUS) {
+            assert!(quota_within_5s(&app).is_ok());
+            app.store.lock().unwrap().count_draft().unwrap();
+        }
+        assert!(matches!(quota_within_5s(&app), Err(NoDraft::Limit)));
     }
 }

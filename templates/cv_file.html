@@ -1,0 +1,2 @@
+{# Stored CV file line for the Background CV panel. Plain link only: this sits inside #cv-form. #}
+{% if !cv_name.is_empty() %}<p class="caption-1 cv-file">Stored file: <a href="/cv/file" target="_blank" rel="noopener">{{ cv_name }}</a> ({{ cv_kb }} KB), attached to emails unless you turn it off per draft.</p>{% endif %}

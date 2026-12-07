@@ -2,6 +2,7 @@
   <div class="draft-head">
     <h2>To {{ v.founder_name }}, {{ v.company }}</h2>
     <p class="meta">Their address: {% if v.to.is_empty() %}none found{% else %}<code>{{ v.to }}</code>. {{ v.to_status }}{% endif %} Written by: {{ v.d.mode }}.{% if !v.stage.is_empty() %} Stage: {{ v.stage }}.{% endif %}</p>
+    {% include "attachment.html" %}
   </div>
   {% if !note.is_empty() %}<p class="notice" role="status">{{ note|safe }}</p>{% endif %}
   <p class="notice htmx-indicator" id="busy-{{ v.d.founder_id }}" role="status">The local model is rewriting this email. On a laptop CPU this takes up to a minute.</p>

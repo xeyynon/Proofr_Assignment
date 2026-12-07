@@ -403,6 +403,12 @@ impl Store {
         Ok(())
     }
 
+    /// Forget the stored file, e.g. when the CV is replaced by pasted text, so an old file is never sent.
+    pub fn delete_cv_file(&self) -> anyhow::Result<()> {
+        self.conn.execute("DELETE FROM cv_file", [])?;
+        Ok(())
+    }
+
     /// Keep the uploaded CV file (one per user) so it can be attached to emails.
     pub fn save_cv_file(&self, filename: &str, mime: &str, bytes: &[u8]) -> anyhow::Result<()> {
         self.conn.execute(
