@@ -92,7 +92,8 @@
     return document.querySelector('button[type=submit][form="' + form.id + '"]') || form.querySelector("button[type=submit]");
   }
   function sendButton(from) {
-    var d = (from && from.closest && from.closest(".draft")) || document.querySelector(".draft");
+    // Only the draft the focus is in: never fall back to the first draft on the page (security review).
+    var d = from && from.closest && from.closest(".draft");
     if (!d) return null;
     return d.querySelector(".send-row button[type=submit]") || d.querySelector("button.btn.primary[type=submit]");
   }

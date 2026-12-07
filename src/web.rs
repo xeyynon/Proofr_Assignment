@@ -1170,7 +1170,20 @@ async fn generate_one(app: &App, founder_id: &str, use_model: bool) -> Result<Dr
 
 /// Unsaved text from the editor goes to Versions before the draft is replaced (rewrite, start over,
 /// restore), so it is never lost. Nothing happens when it equals the stored draft or is blank.
+/// Longest subject and body a draft may have. A cold email is a few hundred characters; the caps
+/// keep one request from pinning the server or filling a hosted space's memory (security review).
+pub const MAX_SUBJECT: usize = 300;
+pub const MAX_BODY: usize = 5_000;
+pub const TOO_LONG: &str = "That email is too long for Sanjog (subject up to 300 characters, message up to 5,000). Cold emails work best short; trim it and save again.";
+
+pub fn too_long(subject: &str, body: &str) -> bool {
+    subject.chars().count() > MAX_SUBJECT || body.chars().count() > MAX_BODY
+}
+
 fn keep_unsaved(app: &App, id: &str, subject: Option<String>, body: Option<String>) {
+    if too_long(subject.as_deref().unwrap_or(""), body.as_deref().unwrap_or("")) {
+        return;
+    }
     let stored = app.store.lock().unwrap().draft(id);
     if let (Some(stored), Some(subject), Some(body)) = (stored, subject, body) {
         if !subject.trim().is_empty() && !body.trim().is_empty() && (subject != stored.subject || body != stored.body) {
@@ -1259,6 +1272,9 @@ pub async fn save_draft(State(app): State<Shared>, Path(id): Path<String>, Form(
     if f.subject.trim().is_empty() || f.body.trim().is_empty() {
         return err("Write a subject and a message first.");
     }
+    if too_long(&f.subject, &f.body) {
+        return err(TOO_LONG);
+    }
     let (matches, p, facts) = ranked(&app);
     let Some(m) = matches.into_iter().find(|m| m.founder.founder_id == id) else { return err("No such founder.") };
     let mode = app.store.lock().unwrap().draft(&id).map(|d| d.mode).unwrap_or_else(|| "edited".into());
@@ -1328,6 +1344,9 @@ pub async fn send(State(app): State<Shared>, Path(id): Path<String>, Form(f): Fo
     let empty = |o: &Option<String>, stored: &str| o.as_deref().unwrap_or(stored).trim().is_empty();
     if empty(&f.subject, &stored.subject) || empty(&f.body, &stored.body) {
         return err("Write a subject and a message first.");
+    }
+    if too_long(f.subject.as_deref().unwrap_or(""), f.body.as_deref().unwrap_or("")) {
+        return err(TOO_LONG);
     }
     if let (Some(subject), Some(body)) = (f.subject.clone(), f.body.clone()) {
         if subject != stored.subject || body != stored.body {
@@ -1865,6 +1884,15 @@ mod tests {
             app.store.lock().unwrap().count_draft().unwrap();
         }
         assert!(matches!(quota_within_5s(&app), Err(NoDraft::Limit)));
+    }
+
+    #[test]
+    fn drafts_over_the_size_caps_are_refused() {
+        assert!(!too_long("Short subject", &"a".repeat(MAX_BODY)));
+        assert!(too_long("Short subject", &"a".repeat(MAX_BODY + 1)));
+        assert!(too_long(&"s".repeat(MAX_SUBJECT + 1), "body"));
+        // Characters, not bytes: 5,000 Devanagari letters are allowed.
+        assert!(!too_long("विषय", &"क".repeat(MAX_BODY)));
     }
 
     #[test]

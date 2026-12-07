@@ -68,6 +68,12 @@ pub struct DraftVersion {
 /// Versions kept per founder; older ones are pruned.
 pub const MAX_VERSIONS: i64 = 20;
 
+/// Versions kept per founder: 20 on your own computer, 10 on the shared hosted demo, where every
+/// space lives in server memory (security review, 2026-12-07).
+pub fn max_versions() -> i64 {
+    if crate::web::public_demo() { 10 } else { MAX_VERSIONS }
+}
+
 /// The stored CV file without its bytes.
 #[derive(Debug, Clone)]
 pub struct CvMeta {
@@ -445,7 +451,7 @@ impl Store {
         self.conn.execute(
             "DELETE FROM draft_versions WHERE founder_id=?1 AND id NOT IN
                (SELECT id FROM draft_versions WHERE founder_id=?1 ORDER BY id DESC LIMIT ?2)",
-            params![d.founder_id, MAX_VERSIONS],
+            params![d.founder_id, max_versions()],
         )?;
         Ok(())
     }

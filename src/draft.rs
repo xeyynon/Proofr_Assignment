@@ -442,11 +442,14 @@ pub fn deliverability(subject: &str, body: &str, first_email: bool, known: &str)
         }
     }
     let known: HashSet<&str> = known.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    // A set for lookups (linear, not quadratic, on a long body) and a short ordered list for display
+    // (security review, 2026-12-07).
     let mut shouty: Vec<&str> = Vec::new();
+    let mut seen: HashSet<&str> = HashSet::new();
     for t in [subj, body] {
         for w in t.split(|c: char| !c.is_alphanumeric()) {
             let is_caps = w.chars().count() > 3 && w.chars().all(|c| c.is_alphabetic() && c.is_uppercase());
-            if is_caps && !known.contains(w) && !shouty.contains(&w) {
+            if is_caps && !known.contains(w) && seen.insert(w) {
                 shouty.push(w);
             }
         }
