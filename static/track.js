@@ -177,7 +177,9 @@
 
   // A save in the table changes the board too; refresh only the board so focus stays on Save.
   document.addEventListener("htmx:afterSettle", function (e) {
-    localize(e.detail && e.detail.target);
+    // After an outerHTML swap the target is the old, detached element, so localise the whole
+    // page; times already shown in local form are skipped (data-local).
+    localize();
     var t = e.detail && e.detail.target;
     if (t && t.id && t.id.indexOf("row-") === 0 && $("#board")) refresh(["#board", "#due-note"]).catch(function () {});
   });

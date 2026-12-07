@@ -41,3 +41,6 @@ target/
 
 # Google OAuth client downloads hold the client secret; never commit them.
 client_secret*.json
+
+# Throwaway agent worktrees.
+.claude/worktrees/
