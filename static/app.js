@@ -6,6 +6,30 @@
     var root = document.documentElement;
     if (v === "light" || v === "dark") root.setAttribute("data-theme", v);
     else root.removeAttribute("data-theme");
+    syncThemeColor(v);
+  }
+
+  // The browser's own bar follows a chosen theme, not only the system one (audit F33).
+  var themeDefaults = null;
+  function syncThemeColor(v) {
+    var metas = document.querySelectorAll('meta[name="theme-color"]');
+    if (!themeDefaults) themeDefaults = Array.prototype.map.call(metas, function (m) { return m.content; });
+    var forced = v === "light" || v === "dark";
+    var c = forced ? getComputedStyle(document.documentElement).getPropertyValue("--surface-card").trim() : "";
+    metas.forEach(function (m, i) { m.content = forced && c ? c : themeDefaults[i]; });
+  }
+  document.addEventListener("DOMContentLoaded", function () {
+    try { syncThemeColor(localStorage.getItem(KEY) || "auto"); } catch (e) {}
+  });
+
+  // Founders ticked on People, including ones a filter hides right now (audit F20).
+  function tickedCount() {
+    var vals = {};
+    document.querySelectorAll('#bulk-form input[name=f]:checked').forEach(function (c) { vals[c.value] = 1; });
+    getTicks().forEach(function (v) {
+      if (!document.querySelector('#bulk-form input[name=f][value="' + v.replace(/"/g, '') + '"]')) vals[v] = 1;
+    });
+    return Object.keys(vals).length;
   }
 
   // Left rail: collapse to step numbers only, remembered per browser.
@@ -78,10 +102,11 @@
     if (close) closeDrawer();
   });
 
-  function closeDrawer() {
+  function closeDrawer(fromHistoryNav) {
     var host = document.getElementById("drawer");
     if (!host || !host.firstElementChild) return;
     host.innerHTML = "";
+    if (!fromHistoryNav) dropOpenParam();
     document.querySelectorAll(".person.is-open").forEach(function (p) { p.classList.remove("is-open"); });
     if (opener && document.body.contains(opener)) opener.focus();
   }
@@ -198,7 +223,7 @@
   function syncBulk() {
     var btn = document.getElementById("bulk-btn");
     if (!btn) return;
-    var n = document.querySelectorAll('#bulk-form input[name=f]:checked').length;
+    var n = tickedCount();
     var drawerOpen = !!document.querySelector("#drawer .drawer");
     btn.classList.toggle("primary", n > 0 && !drawerOpen);
     btn.textContent = n > 0 ? "Draft " + n + " email" + (n === 1 ? "" : "s") : "Draft emails for selected";
@@ -209,7 +234,7 @@
   document.addEventListener("htmx:afterSwap", syncBulk);
   document.addEventListener("click", function () { setTimeout(syncBulk, 0); });
   document.addEventListener("submit", function (e) {
-    if (e.target.id === "bulk-form" && !e.target.querySelector("input[name=f]:checked")) {
+    if (e.target.id === "bulk-form" && tickedCount() === 0) {
       e.preventDefault();
       var hint = document.getElementById("bulk-hint");
       if (hint) { hint.textContent = "Tick at least one founder first."; hint.setAttribute("role", "status"); }
@@ -223,6 +248,133 @@
     if (!row) return;
     var b = row.querySelector("form[hx-post] button");
     if (b && b.textContent.trim() === "Saved") b.textContent = "Save";
+  });
+
+  // People: ticks survive Filter and the why-now box (audit F20). Kept in sessionStorage until
+  // drafting; ticked founders hidden by a filter still go with the bulk form.
+  var TICKS = "fo:ticks:v1";
+  function getTicks() { try { return JSON.parse(sessionStorage.getItem(TICKS) || "[]"); } catch (e) { return []; } }
+  function setTicks(a) { try { sessionStorage.setItem(TICKS, JSON.stringify(a)); } catch (e) {} }
+  document.addEventListener("DOMContentLoaded", function () {
+    var form = document.getElementById("bulk-form");
+    if (!form) return;
+    var t = getTicks();
+    form.querySelectorAll("input[name=f]").forEach(function (c) { if (t.indexOf(c.value) >= 0) c.checked = true; });
+    syncBulk();
+  });
+  document.addEventListener("change", function (e) {
+    if (e.target.name !== "f" || !e.target.closest("#bulk-form")) return;
+    var t = getTicks().filter(function (v) { return v !== e.target.value; });
+    if (e.target.checked) t.push(e.target.value);
+    setTicks(t);
+  });
+  document.addEventListener("submit", function (e) {
+    if (e.target.id !== "bulk-form" || e.defaultPrevented) return;
+    var shown = {};
+    e.target.querySelectorAll("input[name=f]").forEach(function (c) { shown[c.value] = true; });
+    getTicks().forEach(function (v) {
+      if (shown[v]) return;
+      var h = document.createElement("input"); h.type = "hidden"; h.name = "f"; h.value = v; e.target.appendChild(h);
+    });
+    setTicks([]);
+  });
+
+  // Track: "Last change" in the reader's own time zone (audit F27); the server stores UTC.
+  function localTimes(root) {
+    (root || document).querySelectorAll('.track td[data-label="Last change"]').forEach(function (td) {
+      if (td.getAttribute("data-local")) return;
+      var m = td.textContent.match(/\((\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}) UTC\)/);
+      if (!m) return;
+      var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
+      var mins = (Date.now() - d.getTime()) / 60000;
+      var when = mins < 1 ? "just now" : d.toLocaleString(undefined, mins < 7 * 1440
+        ? { weekday: "short", hour: "numeric", minute: "2-digit" }
+        : { day: "numeric", month: "short", year: "numeric" });
+      td.title = m[0].slice(1, -1);
+      td.textContent = td.textContent.replace(m[0], "(" + when + ")");
+      td.setAttribute("data-local", "1");
+    });
+  }
+  document.addEventListener("DOMContentLoaded", function () { localTimes(); });
+  document.addEventListener("htmx:afterSettle", function () { localTimes(); });
+
+  // People: an open profile has its own address (?open=<id>), so it can be shared and Back closes it (audit F28).
+  var fromHistory = false;
+  function openParam() { return new URL(location.href).searchParams.get("open"); }
+  function markOpen(id) {
+    document.querySelectorAll(".person.is-open").forEach(function (p) { p.classList.remove("is-open"); });
+    var b = document.querySelector('.person-main[hx-get="/people/' + id + '"]');
+    if (b) { b.closest(".person").classList.add("is-open"); opener = b; }
+  }
+  document.addEventListener("htmx:afterSwap", function (e) {
+    if (!e.detail.target || e.detail.target.id !== "drawer") return;
+    var m = (e.detail.requestConfig && e.detail.requestConfig.path || "").match(/^\/people\/([^/?#]+)/);
+    if (!m || fromHistory) { fromHistory = false; return; }
+    var url = new URL(location.href);
+    if (url.searchParams.get("open") === m[1]) return;
+    var had = url.searchParams.has("open");
+    url.searchParams.set("open", m[1]);
+    if (had) history.replaceState({ drawer: true }, "", url); else history.pushState({ drawer: true }, "", url);
+  });
+  function dropOpenParam() {
+    var url = new URL(location.href);
+    if (!url.searchParams.has("open")) return;
+    if (history.state && history.state.drawer) { history.back(); return; }
+    url.searchParams.delete("open");
+    history.replaceState(null, "", url);
+  }
+  window.addEventListener("popstate", function () {
+    var id = openParam();
+    if (id && window.htmx) { fromHistory = true; markOpen(id); htmx.ajax("GET", "/people/" + encodeURIComponent(id), { target: "#drawer", swap: "innerHTML" }); }
+    else closeDrawer(true);
+  });
+  document.addEventListener("DOMContentLoaded", function () {
+    var id = openParam();
+    if (!id || !document.getElementById("drawer") || !window.htmx) return;
+    fromHistory = true; markOpen(id);
+    htmx.ajax("GET", "/people/" + encodeURIComponent(id), { target: "#drawer", swap: "innerHTML" });
+  });
+
+  // Review: after a send, offer the next step - the mail app and "Mark as sent" when there is no
+  // SMTP here (audit F26), and the next draft or Track (audit F29).
+  document.addEventListener("htmx:afterSwap", function (e) {
+    var m = (e.detail.requestConfig && e.detail.requestConfig.path || "").match(/^\/drafts\/([^/]+)\/send$/);
+    if (!m) return;
+    var draft = document.getElementById("draft-" + m[1]);
+    var note = draft && draft.querySelector(".notice[role=status]:not(.htmx-indicator)");
+    if (!note || note.querySelector(".note-actions")) return;
+    var mail = note.querySelector('a[href^="mailto:"]');
+    var sent = /^Sent a test copy/.test(note.textContent.trim());
+    if (!mail && !sent) return;
+    var row = document.createElement("span");
+    row.className = "note-actions row";
+    if (mail) {
+      var open = document.createElement("a");
+      open.className = "btn"; open.href = mail.href; open.textContent = "Open in my mail app";
+      var mark = document.createElement("button");
+      mark.type = "button"; mark.className = "btn quiet"; mark.textContent = "Mark as sent";
+      mark.setAttribute("hx-post", "/drafts/" + m[1] + "/mark-sent");
+      mark.setAttribute("hx-target", "this"); mark.setAttribute("hx-swap", "outerHTML");
+      row.appendChild(open); row.appendChild(mark);
+    }
+    var links = Array.prototype.slice.call(document.querySelectorAll(".queue a"));
+    var cur = links.findIndex(function (a) { return a.getAttribute("aria-current") === "true"; });
+    var next = cur >= 0 ? links[cur + 1] : null;
+    var go = document.createElement("a");
+    if (next) { go.href = next.href; go.textContent = "Next draft: " + (next.querySelector(".name") || next).textContent.trim(); }
+    else { go.href = "/track"; go.textContent = "See everyone on Track"; }
+    row.appendChild(go);
+    note.appendChild(row);
+    if (window.htmx) htmx.process(row);
+    (mail ? row.querySelector("a.btn") : go).focus();
+  });
+
+  // One-time notices (?msg=) leave the address once shown, so a reload does not repeat them (audit F32).
+  document.addEventListener("DOMContentLoaded", function () {
+    var url = new URL(location.href);
+    if (!url.searchParams.has("msg")) return;
+    url.searchParams.delete("msg");
+    history.replaceState(history.state, "", url);
   });
 
   // Busy state (UI-81): mark the triggering button aria-busy instead of disabling it.

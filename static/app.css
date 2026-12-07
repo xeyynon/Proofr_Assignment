@@ -253,6 +253,7 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 .claim.ok .mark { color: var(--status-ok-ink); }
 .claim.flagged .mark { color: var(--status-warn-ink); }
 .claim.plain .text { color: var(--text-secondary); }
+.note-actions { margin-top: var(--s3); }
 .claim .text { font-family: var(--font-letter); }
 .claim .basis, .claim .missing { grid-column: 2; font-size: 0.8rem; color: var(--text-secondary); }
 .claim .missing { color: var(--status-warn-ink); }
