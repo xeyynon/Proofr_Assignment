@@ -25,16 +25,19 @@
       <p class="verdict warn"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z M8 6.5v3.2 M8 11.6v.1"/></svg>{{ v.flagged }} sentence{% if v.flagged != 1 %}s{% endif %} not backed by a fact</p>
       {% endif %}
       <p class="caption-1 meter-line">{{ v.words }} words{% if v.words > 120 %} (long: under 120 reads faster){% else %} (under 120 is good){% endif %} · {{ v.questions }} question{% if v.questions != 1 %}s{% endif %} · subject of {{ v.subject_words }} word{% if v.subject_words != 1 %}s{% endif %}</p>
+      {% if v.depth_known %}<p class="caption-1 meter-line depth-line">{% if v.shared_total == 0 %}No shared facts with {{ v.founder_name }} in the stored facts{% else if v.shared_used == 0 %}Uses none of the {{ v.shared_total }} fact{% if v.shared_total != 1 %}s{% endif %} you share with {{ v.founder_name }}{% else %}Uses {{ v.shared_used }} shared fact{% if v.shared_used != 1 %}s{% endif %}: {{ v.shared_rare }} rare, {{ v.shared_common }} common <span class="depth-hint">(rare = shared with {{ crate::draft::RARE_MAX }} or fewer of the {{ v.pool_size }} founders)</span>{% endif %}</p>{% endif %}
       <ol class="claims">
-        {% for c in v.d.claims %}
-        <li class="{{ crate::web::claim_class(c) }}">
+        {% for r in v.claim_rows %}{% let c = r.c %}
+        <li class="{{ crate::web::claim_class(c) }}" data-sentence="{{ c.text }}" data-in="{% if r.subject %}subject{% else %}body{% endif %}">
           <span class="mark">{% if c.supported && c.basis.is_empty() %}<span class="sr-only">Nothing to check:</span>{% else if c.supported %}<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg><span class="sr-only">Backed:</span>{% else %}<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z M8 6.5v3.2 M8 11.6v.1"/></svg><span class="sr-only">Not backed:</span>{% endif %}</span>
-          <span class="text">{{ c.text }}</span>
+          <span class="claim-line"><span class="text" tabindex="0" role="button"><span class="sr-only">Show this sentence in the letter: </span>{{ c.text }}</span>{% if !r.cites.is_empty() %}<sup class="cite">{% for (n, u) in r.cites %}{% if !loop.first %},{% endif %}<a href="{{ u }}" target="_blank" rel="noopener" aria-label="Source {{ n }}, opens in a new tab">{{ n }}</a>{% endfor %}</sup>{% endif %}{% if r.own %} <span class="own-src">from your CV/answers</span>{% endif %}</span>
           {% if !c.unsupported.is_empty() %}<span class="missing">No fact for: {{ c.unsupported.join(", ") }}</span>{% endif %}
           {% if !c.basis.is_empty() %}<span class="basis">From {{ c.basis.join("; ") }}</span>{% endif %}
         </li>
         {% endfor %}
       </ol>
+      {% if !v.sources.is_empty() %}<h4 class="sources-head">Sources</h4>
+      <ol class="sources">{% for u in v.sources %}<li><a href="{{ u }}" target="_blank" rel="noopener">{{ u }}</a></li>{% endfor %}</ol>{% endif %}
     </div></aside>
   </div>
   {% if !v.checks.is_empty() %}<div class="presend" role="note" aria-labelledby="presend-{{ v.d.founder_id }}"><p class="presend-head" id="presend-{{ v.d.founder_id }}">Before you send</p><ul>{% for c in v.checks %}<li>{{ c }}</li>{% endfor %}</ul></div>{% endif %}
@@ -45,6 +48,7 @@
         <button class="btn quiet" type="button" hx-post="/drafts/{{ v.d.founder_id }}/generate" hx-vals='{"mode":"template"}' hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML" hx-confirm="Replace this email with a new draft from facts? Your edits to it will be lost.">Start over from facts</button>
       </div>
       {% if !model_ok %}<p class="caption-1">Rewrite with the model is off because no model is running here.</p>{% endif %}
+      <p class="caption-1 share-friend"><a href="{{ v.whatsapp }}" target="_blank" rel="noopener" data-wa aria-describedby="wa-note-{{ v.d.founder_id }}">Ask a friend to read this</a> <span class="share-note" id="wa-note-{{ v.d.founder_id }}">Opens WhatsApp to share this draft with someone you pick. It includes the founder's name.</span></p>
   <form class="send-row" hx-post="/drafts/{{ v.d.founder_id }}/send" hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML" hx-include="#draft-{{ v.d.founder_id }} [name=subject], #draft-{{ v.d.founder_id }} [name=body]">
     <span class="caption-1">Sends to <strong>{% if v.sends_to.is_empty() %}nobody yet: add your email on Background{% else %}{{ v.sends_to }}{% endif %}</strong>{% if demo %}, never to the founder (demo mode){% endif %}</span>
     {% if v.flagged > 0 %}

@@ -882,9 +882,14 @@ pub struct DraftView {
     /// Fact-check rows with numbered citations, and the cited URLs in number order (each once).
     pub claim_rows: Vec<draft::ClaimRow>,
     pub sources: Vec<String>,
-    /// Shared facts (you and this founder) the draft uses, how many are rare, and the pool size;
-    /// None when the founder is not in the ranked pool.
-    pub depth: Option<(usize, usize)>,
+    /// Shared facts (you and this founder) the draft uses, split into rare and common, and the
+    /// pool size. `depth_known` is false when the founder is not in the ranked pool.
+    pub depth_known: bool,
+    pub shared_used: usize,
+    pub shared_rare: usize,
+    pub shared_common: usize,
+    /// How many facts you and this founder share at all (the draft may use fewer).
+    pub shared_total: usize,
     pub pool_size: usize,
     /// wa.me link with the saved draft as text and no phone number.
     pub whatsapp: String,
@@ -957,6 +962,7 @@ fn draft_view(app: &App, d: Draft) -> DraftView {
     let m = matches.into_iter().find(|m| m.founder.founder_id == d.founder_id);
     let subject_options = m.as_ref().map(|m| draft::subject_options(m, &d.subject)).unwrap_or_default();
     let depth = m.as_ref().map(|m| draft::shared_used(m, &d.subject, &d.body));
+    let shared_total = m.as_ref().map(|m| m.shared.len()).unwrap_or(0);
     let (claim_rows, sources) = draft::cite_rows(&d.claims);
     let whatsapp = draft::whatsapp_href(&d.subject, &d.body);
     let own: Vec<String> = user_facts.into_iter().map(|f| f.value).chain([profile.headline, profile.name]).collect();
@@ -995,7 +1001,11 @@ fn draft_view(app: &App, d: Draft) -> DraftView {
         d,
         claim_rows,
         sources,
-        depth,
+        depth_known: depth.is_some(),
+        shared_used: depth.map(|x| x.0).unwrap_or(0),
+        shared_rare: depth.map(|x| x.1).unwrap_or(0),
+        shared_common: depth.map(|x| x.0 - x.1).unwrap_or(0),
+        shared_total,
         pool_size: app.pool.n_founders(),
         whatsapp,
     }

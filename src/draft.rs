@@ -417,6 +417,8 @@ pub fn shared_used(m: &Match, subject: &str, body: &str) -> (usize, usize) {
 /// Link that opens WhatsApp with the draft as the message and no recipient, so the user picks
 /// who reads it.
 pub fn whatsapp_href(subject: &str, body: &str) -> String {
+    // Browsers submit textarea lines as CRLF; WhatsApp only needs LF.
+    let body = body.replace("\r\n", "\n");
     let text = format!("Can you read this cold email before I send it?\n\nSubject: {}\n\n{}", subject.trim(), body.trim());
     format!("https://wa.me/?text={}", crate::mail::urlencode(&text))
 }
@@ -595,7 +597,7 @@ mod tests {
 
     #[test]
     fn whatsapp_link_has_no_number_and_encodes_the_draft() {
-        let h = whatsapp_href("Fellow BITS alum", "Hi Ashutosh,\n\nA & B?");
+        let h = whatsapp_href("Fellow BITS alum", "Hi Ashutosh,\r\n\r\nA & B?");
         assert!(h.starts_with("https://wa.me/?text=Can%20you%20read"));
         assert!(h.contains("%0A%0ASubject%3A%20Fellow%20BITS%20alum%0A%0AHi%20Ashutosh%2C%0A%0AA%20%26%20B%3F"), "{h}");
         assert!(!h.contains(' ') && !h.contains('&') && !h.contains('\n'));
