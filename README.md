@@ -25,7 +25,7 @@ docker compose up --build   # http://localhost:8080
 
 The app works at once in **template mode** (no model). The `model-pull` service downloads Qwen3.5 4B (about 3.4 GB) into the `ollama` container in the background; reading CVs and rewriting drafts with the model switch on when it is ready. No API keys are needed to run it.
 
-The app listens on this computer only (`127.0.0.1:8080`). It has no login, so it also refuses form posts that come from any other website.
+The app listens on this computer only (`127.0.0.1:8080`): open it as `http://localhost:8080`, since other host names and LAN addresses get a 403. It has no login, so it also refuses form posts that come from any other website.
 
 ## Connect Gmail and Google Calendar (optional)
 

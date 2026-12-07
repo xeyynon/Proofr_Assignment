@@ -1226,7 +1226,7 @@ pub async fn set_attach(State(app): State<Shared>, Path(id): Path<String>, Form(
         d
     };
     let v = draft_view(&app, d);
-    let note = if on { "CV will be attached." } else { "CV will not be attached." };
+    let note = if v.cv_name.is_empty() { "No CV file stored yet." } else if on { "CV will be attached." } else { "CV will not be attached." };
     page(DraftPartial {
             v,
             model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: crate::google::can_send(&app), demo_mode: app.mailer.demo_mode, note: note.into() })
