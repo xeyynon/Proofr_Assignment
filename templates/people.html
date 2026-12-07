@@ -3,7 +3,7 @@
 {% block main %}
 <div class="page-head">
   <h1>{% if !q.is_empty() || only_now %}{{ matches.len() + rest.len() }} of {{ total }} founders match{% else if n_facts == 0 %}{{ total }} founders, not ranked yet{% else if matches.is_empty() %}No founder shares anything with you yet{% else %}{{ matches.len() }} {% if matches.len() == 1 %}founder shares{% else %}founders share{% endif %} something with you{% endif %}</h1>
-  <p class="lede">Each score combines how well the company fits what you want with how much the founder has reason to care about you. Rare things you share count for more than common ones.</p>
+  <p class="lede">Scores weigh how well the company fits you and why the founder would care. Rarer shared things count more.</p>
   {% if n_facts == 0 %}<p class="notice">You have not added your background yet, so every score is 0 and the list is in name order. <a href="/background">Add your background</a> to rank founders.</p>{% endif %}
 </div>
 <form class="filters" method="get" action="/people" role="search">
@@ -26,8 +26,8 @@
   </ol>
   {% endif %}
   {% if !rest.is_empty() %}
-  <h2 class="group-head">{{ rest.len() }} with nothing in common yet<span class="secondary">, in name order</span></h2>
-  <ol class="people">
+  <h2 class="group-head">{{ rest.len() }} with no shared background yet<span class="secondary">, in name order</span></h2>
+  <ol class="people people-rest">
   {% for m in rest %}{% include "person_card.html" %}{% endfor %}
   </ol>
   {% endif %}

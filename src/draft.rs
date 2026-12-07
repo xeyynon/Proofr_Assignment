@@ -40,6 +40,30 @@ fn hook(m: &Match) -> Option<(String, String)> {
     Some((sentence, subject))
 }
 
+/// Two or three short subject lines (2 to 5 words) built from the same facts as the draft, so
+/// any of them passes the fact check. Short subjects (3 to 4 words) got the most responses in
+/// Boomerang's email data; that is general email, so weak evidence for cold email. Offered, never forced.
+pub fn subject_options(m: &Match, current: &str) -> Vec<String> {
+    let co = &m.company.name;
+    let mut out: Vec<String> = Vec::new();
+    if let Some(s) = m.shared.first() {
+        let v = &s.value;
+        out.push(match s.category.as_str() {
+            "school" => format!("Fellow {v} alum"),
+            "past_company" => format!("Ex-{v}, about {co}"),
+            "place" => format!("From {v} too"),
+            _ => format!("{v} and {co}"),
+        });
+    }
+    out.push(format!("A question about {co}"));
+    out.push(format!("Joining {co}?"));
+    let cur = current.trim().to_lowercase();
+    out.retain(|o| o.to_lowercase() != cur && o.split_whitespace().count() <= 6);
+    out.dedup();
+    out.truncate(3);
+    out
+}
+
 /// Used when the user has not written an ask. No numbers, so it never trips the fact check (audit F4).
 pub const DEFAULT_ASK: &str = "a short call about joining the team";
 

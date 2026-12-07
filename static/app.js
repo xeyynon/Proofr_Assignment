@@ -435,3 +435,16 @@
     }
   });
 })();
+
+// Subject options: clicking one fills the subject field, which marks the letter as edited
+// so "Save and check" runs the fact check on it.
+document.addEventListener("click", function (e) {
+  var b = e.target.closest && e.target.closest("[data-subject]");
+  if (!b) return;
+  var box = b.closest(".draft");
+  var input = box && box.querySelector("form.letter input[name=subject]");
+  if (!input) return;
+  input.value = b.getAttribute("data-subject");
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.focus();
+});

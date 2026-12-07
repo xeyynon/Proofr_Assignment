@@ -14,15 +14,17 @@
   <div class="draft-grid">
     <form class="letter" id="letter-{{ v.d.founder_id }}" hx-post="/drafts/{{ v.d.founder_id }}/save" hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML">
       <label class="field">Subject <input name="subject" value="{{ v.d.subject }}"></label>
+      {% if !v.subject_options.is_empty() %}<div class="subject-opts"><span class="caption-1">Other subjects:</span>{% for o in v.subject_options %} <button class="btn small quiet" type="button" data-subject="{{ o }}">{{ o }}</button>{% endfor %}</div>{% endif %}
       <label class="field">Email <textarea name="body" rows="14">{{ v.d.body }}</textarea></label>
     </form>
-    <aside class="margin" aria-labelledby="fc-{{ v.d.founder_id }}"><div class="margin-scroll">
+    <aside class="margin" aria-labelledby="fc-{{ v.d.founder_id }}"><div class="margin-scroll" tabindex="0" role="region" aria-label="Fact check claims">
       <h3 id="fc-{{ v.d.founder_id }}">Fact check</h3>
       {% if v.flagged == 0 %}
-      <p class="verdict ok"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>Every claim rests on a stored fact</p>
+      <p class="verdict ok"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>{% if v.checkable > 0 %}All {{ v.checkable }} claim{% if v.checkable != 1 %}s{% endif %} rest on a stored fact{% else %}Every claim rests on a stored fact{% endif %}</p>
       {% else %}
       <p class="verdict warn"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z M8 6.5v3.2 M8 11.6v.1"/></svg>{{ v.flagged }} sentence{% if v.flagged != 1 %}s{% endif %} not backed by a fact</p>
       {% endif %}
+      <p class="caption-1 meter-line">{{ v.words }} words{% if v.words > 120 %} (long: under 120 reads faster){% else %} (under 120 is good){% endif %} · {{ v.questions }} question{% if v.questions != 1 %}s{% endif %} · subject of {{ v.subject_words }} word{% if v.subject_words != 1 %}s{% endif %}</p>
       <ol class="claims">
         {% for c in v.d.claims %}
         <li class="{{ crate::web::claim_class(c) }}">
@@ -35,6 +37,7 @@
       </ol>
     </div></aside>
   </div>
+  {% if !v.checks.is_empty() %}<div class="presend" role="note" aria-labelledby="presend-{{ v.d.founder_id }}"><p class="presend-head" id="presend-{{ v.d.founder_id }}">Before you send</p><ul>{% for c in v.checks %}<li>{{ c }}</li>{% endfor %}</ul></div>{% endif %}
   <div class="draft-actions">
       <div class="edit-group">
         <button class="btn" type="submit" form="letter-{{ v.d.founder_id }}">Save and check</button>
@@ -47,7 +50,7 @@
     {% if v.flagged > 0 %}
     <label class="check"><input type="checkbox" name="confirm_flagged"> The flagged sentences are true</label>
     {% endif %}
-    <button class="btn primary" type="submit">{% if smtp %}Send test to me{% else %}Prepare test email to me{% endif %}</button>
+    <button class="btn primary" type="submit">{% if v.stage == "Sent" %}{% if smtp %}Send another test to me{% else %}Prepare another test email{% endif %}{% else %}{% if smtp %}Send test to me{% else %}Prepare test email to me{% endif %}{% endif %}</button>
   </form>
   </div>
 </div>

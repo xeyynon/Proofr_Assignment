@@ -17,7 +17,8 @@
       text: "Open a founder to see what you share and where each fact comes from. Tick the ones you want, then draft their emails." },
     { path: "/review", n: 3, sel: ".draft .margin", title: "Check every sentence",
       text: "The fact check lists each sentence with the stored fact behind it. Anything no fact supports is flagged before you send." },
-    { path: "/track", n: 4, sel: "#board .bcard select, .track tbody select", title: "Keep track of replies",
+    // anchor: place the card by this line instead of the target, so it covers none of the cards' controls.
+    { path: "/track", n: 4, sel: "#board .bcard select, .track tbody select", anchor: ".board-hint", title: "Keep track of replies",
       text: "Move a card to another column, or pick its stage in Move to. Replies are not read from your inbox." }
   ];
 
@@ -102,7 +103,7 @@
     }
     card.hidden = false;
     if (window.matchMedia("(max-width: 640px)").matches) return;   // CSS pins it to the bottom
-    var r = target.getBoundingClientRect();
+    var r = anchorRect() || target.getBoundingClientRect();
     var sx = window.scrollX, sy = window.scrollY, w = card.offsetWidth, h = card.offsetHeight, gap = 14, m = 16;
     // A small control (a button, a select) gets the card beside it, so the card covers nothing below it.
     if (r.width < 360 && r.right + gap + w + m <= document.documentElement.clientWidth) {
@@ -113,13 +114,24 @@
       return;
     }
     var left = Math.min(Math.max(r.left + sx, sx + m), sx + document.documentElement.clientWidth - w - m);
-    var below = r.bottom + gap + h <= window.innerHeight || r.top < h + gap;
+    var below = !!step.anchor || r.bottom + gap + h <= window.innerHeight || r.top < h + gap;
     var top = below ? r.bottom + sy + gap : r.top + sy - h - gap;
     card.dataset.side = below ? "below" : "above";
     card.style.left = left + "px";
     card.style.top = top + "px";
     var notch = r.left + sx + Math.min(r.width / 2, 40) - left;
     card.style.setProperty("--coach-notch", Math.min(Math.max(notch, 20), w - 20) + "px");
+  }
+
+  // The rect of the step's anchor text (not its full-width box), or null when there is none or it is hidden
+  // (e.g. the Table view hides the board hint): then the card goes by the target as before.
+  function anchorRect() {
+    var a = step && step.anchor ? document.querySelector(step.anchor) : null;
+    if (!a) return null;
+    var range = document.createRange();
+    range.selectNodeContents(a);
+    var r = range.getBoundingClientRect();
+    return r.width && r.height ? r : null;
   }
 
   document.addEventListener("keydown", function (e) {

@@ -269,7 +269,13 @@ pub async fn upload_cv(State(app): State<Shared>, mut mp: Multipart) -> Response
     let mut answers: HashMap<String, String> = HashMap::new();
     // The uploaded file itself (filename, mime, bytes), kept only once the text is accepted below.
     let mut file: Option<(String, String, Vec<u8>)> = None;
-    while let Ok(Some(field)) = mp.next_field().await {
+    loop {
+        let field = match mp.next_field().await {
+            Ok(Some(field)) => field,
+            Ok(None) => break,
+            // Usually the 6 MB body limit cutting the upload off.
+            Err(_) => return Redirect::to("/background?msg=That+upload+could+not+be+read.+Files+must+be+under+5+MB.").into_response(),
+        };
         let name = field.name().unwrap_or("").to_string();
         let original_name = field.file_name().unwrap_or("").to_string();
         let file_name = original_name.to_lowercase();
@@ -286,6 +292,10 @@ pub async fn upload_cv(State(app): State<Shared>, mut mp: Multipart) -> Response
                 }
                 file = Some((safe_filename(&original_name, "cv.pdf"), "application/pdf".into(), bytes.to_vec()));
             } else {
+                // Word files and other binaries would turn into garbage text and replace the CV.
+                if bytes.contains(&0u8) || std::str::from_utf8(&bytes).is_err() {
+                    return Redirect::to("/background?msg=Sanjog+reads+PDF+and+plain-text+CVs.+Save+it+as+a+PDF%2C+or+paste+the+text.").into_response();
+                }
                 text.push_str(&String::from_utf8_lossy(&bytes));
                 if file_name.ends_with(".txt") {
                     file = Some((safe_filename(&original_name, "cv.txt"), "text/plain".into(), bytes.to_vec()));
@@ -295,6 +305,15 @@ pub async fn upload_cv(State(app): State<Shared>, mut mp: Multipart) -> Response
             text.push_str(&String::from_utf8_lossy(&bytes));
         } else if ["name", "email", "headline", "ask", "hometown", "time_on", "other", "sectors", "stages", "cities", "remote"].contains(&name.as_str()) {
             answers.insert(name, String::from_utf8_lossy(&bytes).into_owned());
+        }
+    }
+    // Your own CV replaces the sample completely: clear Asha's profile, drafts and tracking first,
+    // before your answers are applied below (bug hunt, 2026-12-07).
+    if text.trim().len() >= 40 {
+        let s = app.store.lock().unwrap();
+        if s.is_sample() {
+            let _ = s.delete_all();
+            let _ = s.set_sample(false);
         }
     }
     // The About-you fields ride along with the CV (app.js copies them in), so typed answers are saved, not lost.
@@ -423,6 +442,12 @@ async fn ingest_cv(app: &Shared, text: String) -> String {
             let more = extract::with_model(&text, &bg.llm).await;
             {
                 let s = bg.store.lock().unwrap();
+                // Deleted, replaced or switched to the sample meanwhile: drop these facts (bug hunt).
+                if s.cv_text() != text {
+                    drop(s);
+                    bg.reading.store(false, Ordering::SeqCst);
+                    return;
+                }
                 let existing = s.facts();
                 for e in &more {
                     if !already_known(&existing, &e.fact_type, &e.value) {
@@ -794,6 +819,15 @@ pub struct DraftView {
     pub attach: bool,
     /// Display-only reminders before sending; they never block Send.
     pub checks: Vec<String>,
+    /// Short subject lines from the same facts; clicking one fills the subject field.
+    pub subject_options: Vec<String>,
+    /// Length meter, display only: words in the body, question marks, words in the subject.
+    pub words: usize,
+    pub questions: usize,
+    pub subject_words: usize,
+    /// Sentences that make a checkable claim (greetings and sign-offs excluded), and how many are backed.
+    pub checkable: usize,
+    pub backed: usize,
 }
 
 /// Plain-words reminders for one draft: an unfilled name, a repeat send, a co-founder already
@@ -847,6 +881,17 @@ fn draft_view(app: &App, d: Draft) -> DraftView {
             s.outreach_all().into_iter().map(|o| (o.founder_id, o.stage, o.updated_at)).collect();
         (s.profile().email, s.outreach(&d.founder_id).map(|o| o.stage).unwrap_or_default(), s.cv_file_meta(), s.attach_cv(&d.founder_id), contacted)
     };
+    // ranked() takes its own short store lock; nothing is held here.
+    let subject_options = ranked(app)
+        .0
+        .into_iter()
+        .find(|m| m.founder.founder_id == d.founder_id)
+        .map(|m| draft::subject_options(&m, &d.subject))
+        .unwrap_or_default();
+    let (words, questions, subject_words) =
+        (d.body.split_whitespace().count(), d.body.matches('?').count(), d.subject.split_whitespace().count());
+    let checkable = d.claims.iter().filter(|c| !(c.supported && c.basis.is_empty())).count();
+    let backed = d.claims.iter().filter(|c| c.supported && !c.basis.is_empty()).count();
     let checks = presend_checks(&d.body, &d.founder_id, f.map(|f| f.company_id.as_str()).unwrap_or(""), &app.pool, &contacted);
     let (cv_name, cv_kb) = cv.map(|m| (m.filename, kb(m.size))).unwrap_or_default();
     let to = email.map(|e| e.address.clone()).unwrap_or_default();
@@ -869,6 +914,12 @@ fn draft_view(app: &App, d: Draft) -> DraftView {
         cv_kb,
         attach,
         checks,
+        subject_options,
+        words,
+        questions,
+        subject_words,
+        checkable,
+        backed,
         d,
     }
 }
@@ -897,7 +948,7 @@ pub async fn review(State(app): State<Shared>, Query(q): Query<ReviewQuery>) -> 
             }
         })
         .collect();
-    let pick = if q.f.is_empty() { drafts.first().cloned() } else { drafts.iter().find(|d| d.founder_id == q.f).cloned() };
+    let pick = drafts.iter().find(|d| d.founder_id == q.f).or(drafts.first()).cloned();
     let current = pick.map(|d| draft_view(&app, d));
     let limit_note = if q.limit == "1" {
         format!("You reached your {} free drafts for this month, so some selected founders were not drafted. A week pass is \u{20b9}79 (\u{20b9}39 for students). <a href=\"/plan\">See plans</a>", draft_limit(&app))
@@ -1019,7 +1070,8 @@ fn percent_decode(s: &str) -> String {
         match bytes[i] {
             b'+' => out.push(b' '),
             b'%' if i + 2 < bytes.len() => {
-                if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
+                // get() rather than slicing: a multibyte char after '%' must not panic (bug hunt).
+                if let Some(Ok(v)) = s.get(i + 1..i + 3).map(|h| u8::from_str_radix(h, 16)) {
                     out.push(v);
                     i += 2;
                 } else {
@@ -1040,6 +1092,9 @@ pub struct SaveForm {
 }
 
 pub async fn save_draft(State(app): State<Shared>, Path(id): Path<String>, Form(f): Form<SaveForm>) -> Response {
+    if f.subject.trim().is_empty() || f.body.trim().is_empty() {
+        return err("Write a subject and a message first.");
+    }
     let (matches, p, facts) = ranked(&app);
     let Some(m) = matches.into_iter().find(|m| m.founder.founder_id == id) else { return err("No such founder.") };
     let mode = app.store.lock().unwrap().draft(&id).map(|d| d.mode).unwrap_or_else(|| "edited".into());
@@ -1081,6 +1136,10 @@ pub async fn mark_sent(State(app): State<Shared>, Path(id): Path<String>) -> Res
 
 pub async fn send(State(app): State<Shared>, Path(id): Path<String>, Form(f): Form<SendForm>) -> Response {
     let Some(stored) = app.store.lock().unwrap().draft(&id) else { return err("Save a draft first.") };
+    let empty = |o: &Option<String>, stored: &str| o.as_deref().unwrap_or(stored).trim().is_empty();
+    if empty(&f.subject, &stored.subject) || empty(&f.body, &stored.body) {
+        return err("Write a subject and a message first.");
+    }
     if let (Some(subject), Some(body)) = (f.subject.clone(), f.body.clone()) {
         if subject != stored.subject || body != stored.body {
             let (matches, p, facts) = ranked(&app);
@@ -1449,6 +1508,10 @@ pub async fn update_track(State(app): State<Shared>, Path(id): Path<String>, For
     if !STAGES.contains(&f.stage.as_str()) {
         return err("Unknown stage.");
     }
+    // update_outreach is an upsert: check the founder exists first, or a typo creates a ghost row.
+    if app.pool.founder(&id).is_none() {
+        return err("Not found.");
+    }
     let _ = app.store.lock().unwrap().update_outreach(&id, &f.stage, f.note.trim(), f.follow_up.trim());
     let Some(o) = app.store.lock().unwrap().outreach(&id) else { return err("Not found.") };
     let r = track_row(&app, o);
@@ -1463,14 +1526,22 @@ pub async fn track_csv(State(app): State<Shared>) -> Response {
     let _ = w.write_record(["founder", "company", "stage", "follow_up", "note", "updated_at"]);
     for o in all {
         let r = track_row(&app, o);
-        let _ = w.write_record([&r.name, &r.company, &r.o.stage, &r.o.follow_up, &r.o.note, &r.o.updated_at]);
+        let _ = w.write_record([csv_cell(&r.name), csv_cell(&r.company), csv_cell(&r.o.stage), csv_cell(&r.o.follow_up), csv_cell(&r.o.note), csv_cell(&r.o.updated_at)]);
     }
-    let bytes = w.into_inner().unwrap_or_default();
+    // A UTF-8 byte-order mark so Excel shows Devanagari and emoji correctly.
+    let mut bytes = vec![0xEF, 0xBB, 0xBF];
+    bytes.extend(w.into_inner().unwrap_or_default());
     (
         [(header::CONTENT_TYPE, "text/csv; charset=utf-8"), (header::CONTENT_DISPOSITION, "attachment; filename=\"outreach.csv\"")],
         bytes,
     )
         .into_response()
+}
+
+/// A spreadsheet cell that cannot run as a formula: text starting with = + - @ tab or CR gets a
+/// leading apostrophe (OWASP CSV injection guidance). Found by the bug hunt, 2026-12-07.
+pub fn csv_cell(s: &str) -> String {
+    if s.starts_with(['=', '+', '-', '@', '\t', '\r']) { format!("'{s}") } else { s.to_string() }
 }
 
 // Helpers used from templates.
@@ -1590,6 +1661,16 @@ mod tests {
             app.store.lock().unwrap().count_draft().unwrap();
         }
         assert!(matches!(quota_within_5s(&app), Err(NoDraft::Limit)));
+    }
+
+    #[test]
+    fn csv_cells_never_start_a_formula() {
+        assert_eq!(csv_cell("=HYPERLINK(\"http://x\",\"a\")"), "'=HYPERLINK(\"http://x\",\"a\")");
+        for s in ["+1", "-2", "@SUM(A1)", "\tx", "\rx"] {
+            assert!(csv_cell(s).starts_with('\''), "{s:?}");
+        }
+        assert_eq!(csv_cell("Asha, hi"), "Asha, hi");
+        assert_eq!(percent_decode("%a\u{e9}"), "%a\u{e9}");
     }
 
     #[test]

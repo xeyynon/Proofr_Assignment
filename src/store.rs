@@ -303,6 +303,10 @@ impl Store {
         Ok(())
     }
 
+    pub fn cv_text(&self) -> String {
+        self.conn.query_row("SELECT cv_text FROM profile WHERE id=1", [], |r| r.get(0)).unwrap_or_default()
+    }
+
     pub fn set_cv_text(&self, text: &str) -> anyhow::Result<()> {
         self.conn.execute("UPDATE profile SET cv_text=?1 WHERE id=1", params![text])?;
         Ok(())

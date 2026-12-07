@@ -475,3 +475,44 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 .step-icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .steps a[aria-current="page"] .step-icon { stroke-width: 1.8; }
 
+
+/* UI review fixes 2026-12-07b (MD/ux_audit/2026-12-07b) */
+/* People: founders with no shared background are a compact list, not 25 big "0 of 100" scores */
+.people-rest .person { padding: var(--s3) var(--s5); gap: var(--s3) var(--s5); }
+.people-rest .reasons-line { margin-top: 0; }
+.people-rest .score-cell .score { font-size: 1.2rem; font-weight: 500; color: var(--text-secondary); }
+.people-rest .score-cell .meta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* People: the first reason reads as the card's headline */
+.people:not(.people-rest) .person .reasons-line .reason:first-child { flex-basis: 100%; font-size: 1.05rem; }
+/* People: "Why now" stays on one line */
+.why-now-k { white-space: nowrap; flex-shrink: 0; }
+/* Review: greeting and sign-off rows carry no claim, so the fact check lists claims only */
+.claim.plain { display: none; }
+.margin-scroll:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+/* The fact check sets its own height (the letter stretches to match), so no claim is clipped out of view */
+@media (min-width: 1001px) { .margin-scroll { position: relative; inset: auto; overflow: visible; } }
+/* Review at tablet and phone: the queue scrolls sideways so the letter stays near the top */
+@media (max-width: 1000px) {
+  .review { grid-template-columns: minmax(0, 1fr); }
+  .queue { min-width: 0; }
+  .queue ul { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; scroll-snap-type: x proximity; padding: 2px 2px var(--s2); }
+  .queue li { scroll-snap-align: start; }
+  .queue a { min-width: 9rem; }
+}
+/* Background: form sub-headings read as section breaks, not field labels */
+.panel h3.form-sub { margin-top: var(--s6); padding-top: var(--s4); box-shadow: 0 -1px 0 var(--border-subtle); font-size: 1.05rem; }
+@media (max-width: 760px) {
+  .why-now { flex-wrap: wrap; }
+  .people-rest .person { padding: var(--s3) var(--s4); gap: var(--s3); }
+}
+@media (max-width: 640px) {
+  .person-main .meta { white-space: normal; overflow: visible; text-overflow: clip; }
+}
+/* Review: pre-send reminders, display only (never block Send) */
+.presend { margin-top: var(--s4); font-size: 0.88rem; color: var(--text-secondary); }
+.presend-head { margin: 0 0 var(--s1); font-size: 0.92rem; font-weight: 600; color: var(--text-primary); }
+.presend ul { margin: 0; padding-left: 1.2em; display: grid; gap: var(--s1); }
+
+/* Subject options and length meter on the review screen (2026-12-07). */
+.subject-opts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); margin: calc(-1 * var(--s2)) 0 var(--s3); }
+.meter-line { margin: 0 0 var(--s3); }
