@@ -47,14 +47,23 @@
       {% else %}<span class="plan-name">Free plan</span><span>{{ nav.drafts_used }} of {{ nav.drafts_limit }} drafts this month</span>
       <span class="meter" aria-hidden="true"><span style="width: {{ nav.drafts_pct }}%"></span></span>{% endif %}
     </a>
-    {% if nav.demo_mode %}<p class="demo" title="Enforced on the server: every email goes to your own address">Demo mode: emails go only to you</p>{% endif %}
-    <p title="The language model used for reading CVs and writing drafts">Model: {{ nav.model }}</p>
-    <a class="menu-link{% if nav.active == "settings" %} is-current{% endif %}" href="/settings">Settings</a>
+    <ul class="menu-rows" role="list">
+      <li><a class="menu-row{% if nav.active == "settings" %} is-current{% endif %}" href="/settings"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/></svg>Settings</a></li>
+      <li><a class="menu-row{% if nav.active == "plan" %} is-current{% endif %}" href="/plan"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5.5h11v7h-11z M2.5 8h11 M5 3.5h6"/></svg>Plans and passes</a></li>
+    </ul>
+    <div class="menu-status">
+      {% if nav.demo_mode %}<p class="demo" title="Enforced on the server: every email goes to your own address">Demo mode: emails go only to you</p>{% endif %}
+      <p title="The language model used for reading CVs and writing drafts">Model: {{ nav.model }}</p>
+    </div>
     <label class="theme">Theme
       <select id="theme">
         <option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option>
       </select>
     </label>
+    <div class="menu-logout">
+      <button class="menu-row" type="button" disabled aria-describedby="logout-why"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 2.5h-3v11h3 M10 5l3 3-3 3 M13 8H6"/></svg>Log out</button>
+      <p class="caption-1" id="logout-why">No account to log out of: Sanjog runs on this computer and your data stays here. To remove it, use <a href="/settings#set-data">Delete my data</a> in Settings.</p>
+    </div>
     </div>
   </div>
 </header>

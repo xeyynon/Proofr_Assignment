@@ -446,3 +446,16 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
   .draft-actions .send-row .btn.primary { grid-column: 1; grid-row: 4; justify-self: start; }
 }
 
+/* Menu as a proper list (owner: "Settings should be inside the hamburger, and the logout option too", 2026-12-07) */
+.menu-rows { list-style: none; margin: 0 calc(-1 * var(--s2)); padding: 0; display: grid; gap: 2px; }
+.menu-row { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 40px; padding: 0 var(--s2); border: 0; border-radius: var(--radius-sm); background: none; font: inherit; font-size: 0.95rem; font-weight: 550; color: var(--text-primary); text-decoration: none; text-align: left; cursor: pointer; }
+.menu-row .icon { color: var(--text-secondary); }
+@media (hover: hover) { .menu-row:hover { background: var(--surface-sunk); } }
+.menu-row.is-current { background: var(--surface-sunk); }
+.menu-row:disabled { color: var(--text-secondary); cursor: not-allowed; background: none; }
+.menu-status { display: grid; gap: var(--s1); padding-top: var(--s3); box-shadow: 0 -1px 0 var(--border-subtle); }
+.menu-logout { padding-top: var(--s3); box-shadow: 0 -1px 0 var(--border-subtle); }
+.menu-logout .menu-row { margin: 0 calc(-1 * var(--s2)); width: calc(100% + 2 * var(--s2)); }
+.menu-logout p { margin: var(--s1) 0 0; }
+@media (pointer: coarse) { .menu-row { min-height: 44px; } }
+
