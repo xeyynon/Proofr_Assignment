@@ -1,4 +1,5 @@
 <div id="chips" {% if reading %}hx-get="/facts/live" hx-trigger="every 4s" hx-swap="outerHTML"{% endif %}>
 {% include "chips.html" %}
-{% if reading %}<p class="caption-1" role="status">The local model is still reading your CV. On a laptop CPU this takes one to three minutes; this list updates by itself.</p>{% endif %}
+{% if reading %}<div class="sk-chips" aria-hidden="true"><span class="sk-line sk-h"></span><span class="sk-row"><span class="sk-chip"></span><span class="sk-chip sk-w2"></span><span class="sk-chip sk-w3"></span><span class="sk-chip sk-w2"></span><span class="sk-chip"></span></span></div>
+<p class="caption-1" role="status">The local model is still reading your CV. On a laptop CPU this takes one to three minutes; this list updates by itself.</p>{% endif %}
 </div>
