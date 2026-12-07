@@ -1,0 +1,43 @@
+{% if let Some(rw) = v.rewrite %}
+<section class="rewrite" aria-labelledby="rw-{{ v.d.founder_id }}">
+  <h3 id="rw-{{ v.d.founder_id }}">What the rewrite changed</h3>
+  <p class="caption-1 rw-help">Removed text is struck through, added text is underlined. Each change keeps the new sentence unless you pick the old one. Your earlier text is also in Versions.</p>
+  <form hx-post="/drafts/{{ v.d.founder_id }}/mix" hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML" hx-include="#letter-{{ v.d.founder_id }}">
+    <input type="hidden" name="old_subject" value="{{ rw.old_subject }}">
+    <input type="hidden" name="old_body" value="{{ rw.old_body }}">
+    <input type="hidden" name="new_subject" value="{{ rw.new_subject }}">
+    <input type="hidden" name="new_body" value="{{ rw.new_body }}">
+    {% if rw.subject_changed %}
+    <div class="rw-row rw-subject">
+      <p class="rw-text"><span class="rw-name">Subject</span> <del><span class="sr-only">Removed: </span>{{ rw.old_subject }}</del> <ins><span class="sr-only">Added: </span>{{ rw.new_subject }}</ins></p>
+      <fieldset class="rw-pick"><legend class="sr-only">Subject</legend>
+        <label><input type="radio" name="pick_subject" value="new" checked> Keep new<span class="sr-only"> subject</span></label>
+        <label><input type="radio" name="pick_subject" value="old"> Use old<span class="sr-only"> subject</span></label>
+      </fieldset>
+    </div>
+    {% endif %}
+    {% if !rw.rows.is_empty() %}
+    <ol class="rw-rows">
+      {% for r in rw.rows %}
+      {% if r.same %}
+      <li class="rw-row"><p class="rw-text">{{ r.new }}</p></li>
+      {% else %}
+      <li class="rw-row rw-changed">
+        <p class="rw-text">{% if !r.old.is_empty() %}<del><span class="sr-only">Removed: </span>{{ r.old }}</del>{% endif %}{% if !r.old.is_empty() && !r.new.is_empty() %} {% endif %}{% if !r.new.is_empty() %}<ins><span class="sr-only">Added: </span>{{ r.new }}</ins>{% endif %}</p>
+        {% if r.new.is_empty() %}<p class="caption-1 rw-note">The rewrite leaves this sentence out</p>{% else if r.old.is_empty() %}<p class="caption-1 rw-note">The rewrite adds this sentence</p>{% endif %}
+        <fieldset class="rw-pick"><legend class="sr-only">Sentence {{ r.n }}</legend>
+          <label><input type="radio" name="s{{ r.k }}" value="new" checked> Keep new<span class="sr-only"> sentence {{ r.n }}</span></label>
+          <label><input type="radio" name="s{{ r.k }}" value="old"> Use old<span class="sr-only"> sentence {{ r.n }}</span></label>
+        </fieldset>
+      </li>
+      {% endif %}
+      {% endfor %}
+    </ol>
+    {% endif %}
+    <div class="rw-actions">
+      <button class="btn" type="submit" name="act" value="apply">Apply choices</button>
+      <button class="btn quiet" type="submit" name="act" value="keep">Keep the whole rewrite</button>
+    </div>
+  </form>
+</section>
+{% endif %}

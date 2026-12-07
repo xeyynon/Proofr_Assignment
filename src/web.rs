@@ -902,6 +902,60 @@ pub struct DraftView {
     pub pool_size: usize,
     /// wa.me link with the saved draft as text and no phone number.
     pub whatsapp: String,
+    /// Sentence comparison with the text a model rewrite replaced. Set only on the response to a
+    /// model rewrite (generate), never on a page load, so it shows once, right after the rewrite.
+    pub rewrite: Option<RewriteView>,
+}
+
+/// One sentence of the rewrite comparison. `n` is its number in the list; `k` numbers the changes
+/// (the form field `s{k}`). Unchanged rows have `same` and only `new`; a change has one or both sides.
+pub struct RewriteRow {
+    pub n: usize,
+    pub k: usize,
+    pub same: bool,
+    pub old: String,
+    pub new: String,
+}
+
+/// The rewrite comparison: the rows, and both full texts, posted back as hidden fields so the mix
+/// can be rebuilt from the same alignment (the new text must still be the stored draft).
+pub struct RewriteView {
+    pub rows: Vec<RewriteRow>,
+    pub subject_changed: bool,
+    pub old_subject: String,
+    pub old_body: String,
+    pub new_subject: String,
+    pub new_body: String,
+}
+
+/// The comparison between the replaced text and the rewrite, or None when nothing differs.
+pub fn rewrite_view(old_subject: &str, old_body: &str, d: &Draft) -> Option<RewriteView> {
+    let subject_changed = old_subject.trim() != d.subject.trim();
+    let mut rows = Vec::new();
+    if let Some((o, n, steps)) = draft::compare(old_body, &d.body) {
+        let mut k = 0;
+        for (i, st) in steps.iter().enumerate() {
+            let text = |p: Option<&(String, String)>| p.map(|x| x.0.clone()).unwrap_or_default();
+            rows.push(match *st {
+                draft::Step::Same(_, j) => RewriteRow { n: i + 1, k: 0, same: true, old: String::new(), new: n[j].0.clone() },
+                draft::Step::Change(a, b) => {
+                    k += 1;
+                    RewriteRow { n: i + 1, k: k - 1, same: false, old: text(a.map(|a| &o[a])), new: text(b.map(|b| &n[b])) }
+                }
+            });
+        }
+    }
+    if !subject_changed && rows.is_empty() {
+        return None;
+    }
+    Some(RewriteView {
+        rows,
+        subject_changed,
+        old_subject: old_subject.to_string(),
+        old_body: old_body.to_string(),
+        new_subject: d.subject.clone(),
+        new_body: d.body.clone(),
+    })
 }
 
 /// Plain-words reminders for one draft: an unfilled name, a repeat send, a co-founder already
@@ -1067,6 +1121,7 @@ fn draft_view(app: &App, d: Draft) -> DraftView {
         shared_total,
         pool_size: app.pool.n_founders(),
         whatsapp,
+        rewrite: None,
     }
 }
 
@@ -1197,6 +1252,12 @@ fn keep_unsaved(app: &App, id: &str, subject: Option<String>, body: Option<Strin
 }
 
 pub async fn generate(State(app): State<Shared>, Path(id): Path<String>, Form(g): Form<GenForm>) -> Response {
+    // The text a model rewrite replaces: the editor's text when it came with the request (what the
+    // user saw), else the stored draft. Shown beside the rewrite; it is also kept in Versions.
+    let before = match (&g.subject, &g.body) {
+        (Some(s), Some(b)) if !s.trim().is_empty() && !b.trim().is_empty() && !too_long(s, b) => Some((s.clone(), b.clone())),
+        _ => app.store.lock().unwrap().draft(&id).map(|d| (d.subject, d.body)),
+    };
     keep_unsaved(&app, &id, g.subject, g.body);
     let (d, note, note_err) = match generate_one(&app, &id, g.mode == "model").await {
         Ok(d) => (d, String::new(), false),
@@ -1206,7 +1267,13 @@ pub async fn generate(State(app): State<Shared>, Path(id): Path<String>, Form(g)
             None => return (StatusCode::OK, Html(format!("<p class=\"error\" role=\"alert\">{WARN_ICON}<span>{}</span></p>", e.message()))).into_response(),
         },
     };
-    let v = draft_view(&app, d);
+    // Only a draft the model actually wrote gets the comparison (not its template fallback).
+    let rewrite = match &before {
+        Some((s, b)) if g.mode == "model" && !note_err && d.mode.starts_with("model") => rewrite_view(s, b, &d),
+        _ => None,
+    };
+    let mut v = draft_view(&app, d);
+    v.rewrite = rewrite;
     page(DraftPartial {
             v,
             model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: crate::google::can_send(&app), demo_mode: app.mailer.demo_mode, note, note_err })
@@ -1271,23 +1338,67 @@ pub struct SaveForm {
 }
 
 pub async fn save_draft(State(app): State<Shared>, Path(id): Path<String>, Form(f): Form<SaveForm>) -> Response {
-    if f.subject.trim().is_empty() || f.body.trim().is_empty() {
+    save_text(&app, &id, f.subject, f.body, "Saved and re-checked.").await
+}
+
+/// The one save path (Save and check, Apply choices): checks the text, re-runs the fact check,
+/// stores it as "<mode>, edited" and returns the draft with `note`.
+async fn save_text(app: &App, id: &str, subject: String, body: String, note: &str) -> Response {
+    if subject.trim().is_empty() || body.trim().is_empty() {
         return err("Write a subject and a message first.");
     }
-    if too_long(&f.subject, &f.body) {
+    if too_long(&subject, &body) {
         return err(TOO_LONG);
     }
-    let (matches, p, facts) = ranked(&app);
+    let (matches, p, facts) = ranked(app);
     let Some(m) = matches.into_iter().find(|m| m.founder.founder_id == id) else { return err("No such founder.") };
-    let mode = app.store.lock().unwrap().draft(&id).map(|d| d.mode).unwrap_or_else(|| "edited".into());
+    let mode = app.store.lock().unwrap().draft(id).map(|d| d.mode).unwrap_or_else(|| "edited".into());
     let mode = if mode.contains("edited") { mode } else { format!("{mode}, edited") };
-    let d = draft::build(&m, &p, &facts, &app.pool, f.subject, f.body, &mode);
+    let d = draft::build(&m, &p, &facts, &app.pool, subject, body, &mode);
     let _ = app.store.lock().unwrap().save_draft(&d);
-    let d = app.store.lock().unwrap().draft(&id).unwrap_or(d);
-    let v = draft_view(&app, d);
+    let d = app.store.lock().unwrap().draft(id).unwrap_or(d);
+    let v = draft_view(app, d);
     page(DraftPartial {
             v,
-            model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: crate::google::can_send(&app), demo_mode: app.mailer.demo_mode, note: "Saved and re-checked.".into(), note_err: false })
+            model_ok: app.llm.available().await, pro_plan: is_pro(app), smtp_ready: crate::google::can_send(app), demo_mode: app.mailer.demo_mode, note: note.into(), note_err: false })
+}
+
+pub const REWRITE_STALE: &str = "This draft changed after the rewrite, so these choices no longer line up with it. Nothing was changed; your text is in Versions.";
+
+/// Apply the per-sentence choices from the rewrite comparison (or keep the whole rewrite). The
+/// mix is rebuilt from the posted old and new texts with the same alignment the comparison used,
+/// and saved through the normal save path, so the fact check runs on it.
+pub async fn mix_rewrite(State(app): State<Shared>, Path(id): Path<String>, Form(f): Form<Vec<(String, String)>>) -> Response {
+    let field = |k: &str| f.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone());
+    let get = |k: &str| field(k).unwrap_or_default();
+    let (old_subject, old_body, new_subject, new_body) = (get("old_subject"), get("old_body"), get("new_subject"), get("new_body"));
+    if old_body.trim().is_empty() || new_body.trim().is_empty() {
+        return err("That comparison is not available. Your draft is unchanged.");
+    }
+    if too_long(&old_subject, &old_body) || too_long(&new_subject, &new_body) {
+        return err(TOO_LONG);
+    }
+    keep_unsaved(&app, &id, field("subject"), field("body"));
+    let Some(stored) = app.store.lock().unwrap().draft(&id) else { return err("No such draft.") };
+    // Browsers may send line ends as CRLF; the stored text and the posted copy are compared without them.
+    let same = |a: &str, b: &str| a.replace("\r\n", "\n") == b.replace("\r\n", "\n");
+    if !same(&stored.subject, &new_subject) || !same(&stored.body, &new_body) {
+        return err(REWRITE_STALE);
+    }
+    let old_pick = |k: &str| field(k).as_deref() == Some("old");
+    let any_old = f.iter().any(|(n, v)| (n == "pick_subject" || n.starts_with('s') && n[1..].parse::<usize>().is_ok()) && v == "old");
+    if get("act") == "keep" || !any_old {
+        let v = draft_view(&app, stored);
+        return page(DraftPartial {
+            v,
+            model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: crate::google::can_send(&app), demo_mode: app.mailer.demo_mode, note: "Kept the whole rewrite. Your earlier text is in Versions.".into(), note_err: false });
+    }
+    let subject = if old_pick("pick_subject") { old_subject } else { stored.subject.clone() };
+    let body = match draft::compare(&old_body, &stored.body) {
+        Some((o, n, steps)) => draft::mix(&o, &n, &steps, |k| old_pick(&format!("s{k}"))),
+        None => stored.body.clone(),
+    };
+    save_text(&app, &id, subject, body, "Applied your choices and re-checked.").await
 }
 
 /// Put an earlier version back. It is rebuilt like a save, so the fact check runs on it again.
@@ -1991,6 +2102,90 @@ mod tests {
         let status = res.status();
         let body = axum::body::to_bytes(res.into_body(), 1 << 20).await.unwrap();
         (status, String::from_utf8_lossy(&body).into_owned())
+    }
+
+    async fn mix_status(app: &Arc<App>, id: &str, form: &[(&str, &str)]) -> (StatusCode, String) {
+        let f = form.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        let res = mix_rewrite(State(app.clone()), Path(id.to_string()), Form(f)).await;
+        let status = res.status();
+        let body = axum::body::to_bytes(res.into_body(), 1 << 20).await.unwrap();
+        (status, String::from_utf8_lossy(&body).into_owned())
+    }
+
+    fn rewritten(app: &Arc<App>) -> Draft {
+        let d = Draft { founder_id: "a".into(), subject: "New hello".into(), body: "Hi Asha,\n\nI read about Coupl. Can we talk?".into(), claims: Vec::new(), mode: "model (m)".into(), updated_at: String::new() };
+        app.store.lock().unwrap().save_draft(&d).unwrap();
+        d
+    }
+
+    #[tokio::test]
+    async fn mix_refuses_a_missing_draft_a_changed_draft_and_an_empty_comparison() {
+        let app = test_app();
+        let form = [("old_subject", "Hello"), ("old_body", "Hi Asha,\n\nI saw Coupl."), ("new_subject", "New hello"), ("new_body", "Hi Asha,\n\nI read about Coupl. Can we talk?"), ("s0", "old")];
+        let (status, body) = mix_status(&app, "a", &form).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(body.contains("No such draft."), "{body}");
+        let d = rewritten(&app);
+        let mut stale = form;
+        stale[3] = ("new_body", "Something else.");
+        let (status, body) = mix_status(&app, "a", &stale).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(body.contains(REWRITE_STALE), "{body}");
+        let (status, body) = mix_status(&app, "a", &[("new_subject", "New hello")]).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(body.contains("That comparison is not available."), "{body}");
+        let long = "a".repeat(MAX_BODY + 1);
+        let mut big = form;
+        big[1] = ("old_body", &long);
+        assert!(mix_status(&app, "a", &big).await.1.contains(TOO_LONG));
+        // None of these touched the stored draft.
+        let after = app.store.lock().unwrap().draft("a").unwrap();
+        assert_eq!((after.body, after.mode), (d.body, d.mode));
+    }
+
+    #[tokio::test]
+    async fn keeping_the_whole_rewrite_saves_nothing() {
+        let app = test_app();
+        let d = rewritten(&app);
+        let base = [("old_subject", "Hello"), ("old_body", "Hi Asha,\n\nI saw Coupl."), ("new_subject", "New hello"), ("new_body", d.body.as_str())];
+        let n = app.store.lock().unwrap().versions("a").len();
+        // "Keep the whole rewrite" wins over a pick, and all-new picks change nothing either.
+        for extra in [[("act", "keep"), ("s0", "old")], [("act", "apply"), ("s0", "new")]] {
+            let form: Vec<(&str, &str)> = base.iter().chain(extra.iter()).copied().collect();
+            let (status, body) = mix_status(&app, "a", &form).await;
+            assert_eq!(status, StatusCode::OK, "{body}");
+            assert!(body.contains("Kept the whole rewrite."), "{body}");
+            assert!(!body.contains("class=\"rewrite\""), "the comparison closes");
+        }
+        let after = app.store.lock().unwrap().draft("a").unwrap();
+        assert_eq!((after.body, after.mode), (d.body, d.mode));
+        assert_eq!(app.store.lock().unwrap().versions("a").len(), n);
+    }
+
+    #[test]
+    fn rewrite_view_numbers_rows_and_changes_and_renders_named_choices() {
+        let app = test_app();
+        let d = rewritten(&app);
+        let rw = rewrite_view("Hello", "Hi Asha,\n\nI saw Coupl.", &d).unwrap();
+        assert!(rw.subject_changed);
+        let rows: Vec<(usize, usize, bool, &str, &str)> = rw.rows.iter().map(|r| (r.n, r.k, r.same, r.old.as_str(), r.new.as_str())).collect();
+        assert_eq!(rows, vec![(1, 0, true, "", "Hi Asha,"), (2, 0, false, "I saw Coupl.", "I read about Coupl."), (3, 1, false, "", "Can we talk?")]);
+        assert!(rewrite_view(&d.subject, &d.body, &d).is_none(), "no comparison when nothing changed");
+        let mut v = draft_view(&app, d);
+        v.rewrite = Some(rw);
+        let html = DraftPartial { v, model_ok: true, pro_plan: true, smtp_ready: false, demo_mode: true, note: String::new(), note_err: false }.render().unwrap();
+        for want in [
+            "<del><span class=\"sr-only\">Removed: </span>I saw Coupl.</del>",
+            "<ins><span class=\"sr-only\">Added: </span>I read about Coupl.</ins>",
+            "name=\"s0\" value=\"new\" checked> Keep new<span class=\"sr-only\"> sentence 2</span>",
+            "name=\"s1\" value=\"old\"> Use old<span class=\"sr-only\"> sentence 3</span>",
+            "The rewrite adds this sentence",
+            "name=\"pick_subject\" value=\"old\"",
+            "Apply choices",
+            "Keep the whole rewrite",
+        ] {
+            assert!(html.contains(want), "missing {want}");
+        }
     }
 
     #[tokio::test]

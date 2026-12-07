@@ -624,3 +624,23 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 .letter .meter-line { margin: var(--s2) 0 0; }
 .page-head #see-people .btn { margin-top: var(--s4); }
 @media (max-width: 760px) { .sample-banner { width: calc(100% - 2 * var(--s4)); margin-top: var(--s4); } }
+
+/* Rewrite comparison (lane 5, 2026-12-07): ink only, no fills (UI-13/UI-22). Removed = struck,
+   secondary ink; added = underlined, primary ink. Choices are native radios with 44px rows. */
+.rewrite { border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); padding: var(--s4) 0; margin: 0 0 var(--s5); }
+.rewrite h3 { margin: 0 0 var(--s1); }
+.rewrite .rw-help { margin: 0 0 var(--s3); color: var(--text-secondary); max-width: 70ch; }
+.rewrite .rw-rows { margin: 0; padding-left: 2em; }
+.rewrite .rw-row { padding: var(--s2) 0; }
+.rewrite .rw-subject { padding-top: 0; }
+.rewrite .rw-text { margin: 0; font-family: var(--font-letter); max-width: 70ch; overflow-wrap: anywhere; }
+.rewrite .rw-name { font-family: var(--font-ui); font-weight: 600; }
+.rewrite del { color: var(--text-secondary); text-decoration: line-through; text-decoration-thickness: 1px; }
+.rewrite ins { color: var(--text-primary); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.rewrite .rw-note { margin: var(--s1) 0 0; color: var(--text-secondary); }
+.rewrite .rw-pick { border: 0; margin: var(--s1) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 var(--s4); }
+.rewrite .rw-pick label { display: inline-flex; align-items: center; gap: var(--s2); min-height: 44px; cursor: pointer; }
+.rewrite .rw-pick input { width: 20px; height: 20px; margin: 0; accent-color: var(--text-primary); }
+.rewrite .rw-pick input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.rewrite .rw-actions { display: flex; flex-wrap: wrap; gap: var(--s3); margin-top: var(--s3); }
+@media (forced-colors: active) { .rewrite del, .rewrite ins { color: CanvasText; } }
