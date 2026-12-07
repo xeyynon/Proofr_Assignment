@@ -1,1 +1,62 @@
 /* Lane file: settings. Owned by one builder; tokens only (static/tokens.css). */
+
+/* ---------- Settings page: one column of cards, read like a form ---------- */
+.settings { max-width: 760px; }
+.settings .kv { grid-template-columns: 11em minmax(0, 1fr); }
+.settings .kv dd { overflow-wrap: anywhere; }
+.settings h3 { margin: var(--s5) 0 var(--s2); font-size: 1rem; }
+.settings .settings-theme { width: auto; min-width: 10em; margin-top: var(--s2); }
+.settings .danger-zone { margin-top: var(--s4); }
+@media (max-width: 560px) {
+  .settings .kv { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .settings .kv dd { margin-bottom: var(--s3); }
+}
+
+kbd {
+  font-family: var(--font-mono); font-size: 0.8em; padding: 1px 6px;
+  color: var(--text-primary); background: var(--surface-sunk);
+  border: 1px solid var(--border-subtle); border-radius: 4px; white-space: nowrap;
+}
+
+/* ---------- Breadcrumbs (Call prep) ---------- */
+.crumbs ol { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s2); margin: 0 0 var(--s3); padding: 0; font-size: 0.9rem; color: var(--text-secondary); }
+.crumbs li { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.crumbs li + li::before { content: "/"; content: "/" / ""; color: var(--text-secondary); }
+.crumbs a { display: inline-block; padding: var(--s1) 0; }
+.crumbs [aria-current="page"] { color: var(--text-primary); font-weight: 600; }
+
+/* ---------- Command palette (static/palette.js) ---------- */
+.palette {
+  width: min(600px, calc(100vw - 2 * var(--s4))); max-height: min(72vh, 560px);
+  margin: 12vh auto auto; padding: 0; border: 1px solid transparent; border-radius: var(--radius-card);
+  color: var(--text-primary); background: var(--surface-card); box-shadow: var(--shadow-menu); overflow: hidden;
+}
+.palette[open] { display: flex; flex-direction: column; }
+.palette::backdrop { background: var(--black-a40); }
+.palette .pal-q {
+  margin: 0; min-height: 56px; padding: var(--s3) var(--s5); font-size: 1.05rem;
+  background: var(--surface-card); border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0;
+}
+.palette .pal-q:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: var(--radius-card) var(--radius-card) 0 0; }
+.pal-list { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: var(--s2); }
+.pal-group { padding: var(--s3) var(--s3) var(--s1); font-size: 0.8rem; font-weight: 650; color: var(--text-secondary); }
+.pal-opt {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--s4);
+  min-height: 44px; padding: var(--s2) var(--s3); border-radius: var(--radius-sm); cursor: pointer;
+}
+.pal-opt[aria-selected="true"] { outline: 2px solid var(--select-ring); outline-offset: -2px; }
+.pal-label { min-width: 0; overflow-wrap: anywhere; }
+.pal-meta { flex: 0 1 auto; min-width: 0; text-align: right; font-size: 0.85rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.pal-status { margin: 0; padding: var(--s2) var(--s5); }
+.pal-status:empty { padding: 0; }
+.pal-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s2) var(--s3) var(--s2) var(--s5); border-top: 1px solid var(--border-subtle); }
+.pal-keys { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); margin: 0; }
+.pal-close { margin-left: auto; }
+@media (max-width: 560px) {
+  .palette { margin-top: var(--s4); max-height: calc(100dvh - 2 * var(--s4)); }
+  .pal-keys { display: none; }
+}
+@media (forced-colors: active) {
+  .palette { border-color: CanvasText; }
+  .pal-opt[aria-selected="true"] { outline-color: Highlight; }
+}
