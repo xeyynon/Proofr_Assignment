@@ -235,17 +235,20 @@ fn sentences(body: &str) -> Vec<String> {
 }
 
 /// The fact check's sentence split, each sentence with the gap that followed it: " " inside a
-/// line, one "\n" per line end (so blank lines survive). The rewrite comparison uses it, so its
-/// rows are the fact-check rows and a mixed text keeps its paragraphs.
+/// line, "" when the split fell inside a word ("B.Tech", "3.5", a link), one "\n" per line end
+/// (so blank lines survive). The rewrite comparison uses it, so its rows are the fact-check rows
+/// and a mixed text keeps its paragraphs and its words.
 pub fn sentence_pieces(body: &str) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
     for line in body.lines() {
         let mut cur = String::new();
-        for ch in line.chars() {
+        let mut chars = line.chars().peekable();
+        while let Some(ch) = chars.next() {
             cur.push(ch);
             if matches!(ch, '.' | '?' | '!') {
                 if !cur.trim().is_empty() {
-                    out.push((cur.trim().to_string(), " ".into()));
+                    let gap = if chars.peek().is_some_and(|c| !c.is_whitespace()) { "" } else { " " };
+                    out.push((cur.trim().to_string(), gap.into()));
                 }
                 cur.clear();
             }
@@ -794,6 +797,16 @@ mod tests {
         assert_eq!(mix(&o, &n, &steps, |k| k == 1), "Hi Asha,\n\nI read about Coupl. I like it.\n\nBest,\nRavi");
         // A sentence put back sits on its old line, not in the rewrite's new paragraph.
         let (old, new) = ("Hi,\n\nWe both worked at IBM. I am writing about Coupl.\n\nBest,\nRavi", "Hi,\n\nWe both worked at IBM.\n\nBest,\nRavi");
+        let (o, n, steps) = compare(old, new).unwrap();
+        assert_eq!(mix(&o, &n, &steps, |_| true), old);
+        assert_eq!(mix(&o, &n, &steps, |_| false), new);
+    }
+
+    #[test]
+    fn mix_never_splits_words_the_sentence_split_cut() {
+        // The split cuts "B.Tech", "3.5", "Node.js" and links; putting them back must not add spaces.
+        let old = "Hi,\n\nI am a B.Tech student with 3.5 years in Node.js. See https://x.io/a.\n\nBest,\nRavi";
+        let new = "Hi,\n\nI am a B.Tech student with 3.5 years in Node.js. I like Coupl.\n\nBest,\nRavi";
         let (o, n, steps) = compare(old, new).unwrap();
         assert_eq!(mix(&o, &n, &steps, |_| true), old);
         assert_eq!(mix(&o, &n, &steps, |_| false), new);
