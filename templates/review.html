@@ -10,7 +10,8 @@
 <div class="empty"><h2>No drafts yet</h2><p class="secondary">Select founders on the People screen and draft their emails.</p><a class="btn primary" href="/people">Choose founders</a></div>
 {% else %}
 <div class="review">
-  <nav class="queue" aria-label="Drafts">
+  <nav class="queue" aria-labelledby="queue-h">
+    <h2 class="queue-h" id="queue-h">Drafts <span class="queue-n">{{ queue.len() }}</span></h2>
     <ul>
     {% for q in queue %}
       <li><a href="/review?f={{ q.founder_id }}" {% if let Some(c) = current %}{% if c.d.founder_id == q.founder_id %}aria-current="true"{% endif %}{% endif %}>

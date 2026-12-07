@@ -43,7 +43,7 @@ pub fn timeline(events: &[(String, String)], stage: &str, follow_up: &str) -> Ve
         })
         .collect();
     if stage == "Sent" && !follow_up.is_empty() {
-        steps.push(Step { word: "Follow-up due".to_string(), at: String::new(), iso: String::new(), date: follow_up.to_string(), kind: "next" });
+        steps.push(Step { word: "Follow-up on".to_string(), at: String::new(), iso: String::new(), date: follow_up.to_string(), kind: "next" });
     }
     steps
 }
@@ -87,7 +87,7 @@ mod tests {
         ];
         let t = timeline(&events, "Sent", "2026-12-14");
         let words: Vec<&str> = t.iter().map(|s| s.word.as_str()).collect();
-        assert_eq!(words, ["Drafted", "Sent", "Call prep sheet opened", "Follow-up due"]);
+        assert_eq!(words, ["Drafted", "Sent", "Call prep sheet opened", "Follow-up on"]);
         assert_eq!(t[3].date, "2026-12-14");
         let kinds: Vec<&str> = t.iter().map(|s| s.kind).collect();
         assert_eq!(kinds, ["done", "current", "done", "next"]);

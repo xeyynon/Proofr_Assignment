@@ -401,3 +401,48 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 /* Plans review fixes 2026-12-07: pay buttons share one height; the demo note sits under each button */
 .plan form .btn { min-height: 48px; }
 .demo-pay { margin: var(--s2) 0 0; }
+
+/* Review relayout (owner: "structure a bit odd, not even", 2026-12-07):
+   three bands - head, letter + fact check ending together, one action bar - and a queue that stays in view. */
+@media (min-width: 1001px) {
+  .review { grid-template-columns: 220px minmax(0, 1fr); }
+  .queue { position: sticky; top: var(--s5); }
+}
+.queue-h { font-size: 0.95rem; margin: 0 0 var(--s2); padding: 0 var(--s4); color: var(--text-secondary); font-weight: 600; }
+.queue-n { color: var(--text-primary); margin-left: var(--s1); font-variant-numeric: tabular-nums; }
+.draft-facts { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s5); margin: var(--s2) 0 0; font-size: 0.88rem; }
+.draft-facts div { display: flex; gap: var(--s2); align-items: baseline; }
+.draft-facts dt { color: var(--text-secondary); }
+.draft-facts dd { margin: 0; }
+.addr-note { margin: var(--s1) 0 0; }
+.draft-head .attach-slot { margin-top: var(--s2); }
+@media (min-width: 1001px) { .draft-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: stretch; } }
+.letter { display: flex; flex-direction: column; }
+.letter .field:last-of-type { flex: 1; display: flex; flex-direction: column; margin-bottom: 0; }
+.letter textarea { flex: 1; min-height: 22rem; }
+.margin { position: relative; min-height: 22rem; background: var(--surface-page); border-radius: var(--radius); }
+.margin-scroll { position: absolute; inset: 0; overflow-y: auto; padding: var(--s4); }
+.draft-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s3) var(--s4); margin-top: var(--s5); padding-top: var(--s4); box-shadow: 0 -1px 0 var(--border-subtle); }
+.edit-group { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.edit-group .btn { min-height: 40px; padding: var(--s1) var(--s3); font-size: 0.9rem; }
+.draft-actions .send-row { margin: 0; padding: 0; box-shadow: none; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 1000px) {
+  .queue { position: static; }
+  .margin { position: static; min-height: 0; }
+  .margin-scroll { position: static; overflow: visible; }
+  .letter textarea { min-height: 16rem; }
+  .draft-actions { flex-direction: column; align-items: stretch; }
+  .draft-actions .send-row { justify-content: flex-start; }
+}
+/* Action bar as one even row: edit buttons left, the send button right; the recipient line sits under them. */
+.draft-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.draft-actions .edit-group { grid-column: 1; grid-row: 1; }
+.draft-actions .send-row { display: contents; }
+.draft-actions .send-row .btn.primary { grid-column: 2; grid-row: 1; }
+.draft-actions .send-row .caption-1 { grid-column: 1 / -1; grid-row: 2; }
+.draft-actions .send-row .check { grid-column: 1 / -1; grid-row: 3; }
+@media (max-width: 1000px) {
+  .draft-actions { grid-template-columns: 1fr; }
+  .draft-actions .send-row .btn.primary { grid-column: 1; grid-row: 4; justify-self: start; }
+}
+

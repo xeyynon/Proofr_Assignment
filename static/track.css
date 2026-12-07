@@ -32,7 +32,7 @@
 @media (hover: hover) and (pointer: fine) { .bcard { cursor: grab; } .bcard select, .bcard a, .bcard summary { cursor: pointer; } }
 .bcard-name { margin: 0; font-size: 1rem; font-weight: 650; overflow-wrap: anywhere; }
 .bcard-name a { color: var(--text-primary); text-decoration: none; }
-.bcard-name a:hover { text-decoration: underline; }
+@media (hover: hover) { .bcard-name a:hover { text-decoration: underline; } }
 .bcard-co, .bcard-meta { margin: 2px 0 0; font-size: 0.85rem; line-height: 1.45; color: var(--text-secondary); overflow-wrap: anywhere; }
 .bcard .due { display: flex; align-items: flex-start; margin: var(--s1) 0 0; }
 .bcard .due .icon { margin-top: 3px; }

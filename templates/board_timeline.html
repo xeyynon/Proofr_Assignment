@@ -2,7 +2,7 @@
   {% for s in timeline %}
   <li class="tl-step is-{{ s.kind }}">
     <span class="tl-mark" aria-hidden="true">{% if s.kind == "done" %}<svg class="icon" viewBox="0 0 16 16"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg>{% endif %}</span>
-    <span class="tl-word">{{ s.word }}{% if !s.date.is_empty() %} <time class="nowrap" datetime="{{ s.date }}" data-date>{{ s.date }}</time>{% endif %}{% if s.kind == "current" %} <span class="tl-now">current</span>{% endif %}{% if s.kind == "next" %}<span class="sr-only"> (upcoming)</span>{% endif %}</span>
+    <span class="tl-word">{{ s.word }}{% if !s.date.is_empty() %} <time class="nowrap" datetime="{{ s.date }}" data-date>{{ s.date }}</time>{% endif %}{% if s.kind == "current" %} <span class="tl-now">· current</span>{% endif %}{% if s.kind == "next" %} <span class="tl-now">· upcoming</span>{% endif %}</span>
     {% if !s.at.is_empty() %}<time class="tl-at" datetime="{{ s.iso }}" data-utc>{{ s.at }}</time>{% endif %}
   </li>
   {% endfor %}

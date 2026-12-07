@@ -17,8 +17,8 @@
       text: "Open a founder to see what you share and where each fact comes from. Tick the ones you want, then draft their emails." },
     { path: "/review", n: 3, sel: ".draft .margin", title: "Check every sentence",
       text: "The fact check lists each sentence with the stored fact behind it. Anything no fact supports is flagged before you send." },
-    { path: "/track", n: 4, sel: ".track tbody select", title: "Keep track of replies",
-      text: "Change a founder's stage when something happens, then Save. Replies are not read from your inbox." }
+    { path: "/track", n: 4, sel: "#board .bcard select, .track tbody select", title: "Keep track of replies",
+      text: "Move a card to another column, or pick its stage in Move to. Replies are not read from your inbox." }
   ];
 
   function load() {
