@@ -38,3 +38,6 @@ target/
 
 # Per-lane dev env files written by scripts/dev.sh (hold SMTP settings)
 .dev-*.env
+
+# Google OAuth client downloads hold the client secret; never commit them.
+client_secret*.json
