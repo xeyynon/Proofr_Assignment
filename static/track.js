@@ -181,3 +181,28 @@
 
   document.addEventListener("DOMContentLoaded", function () { applyView(getView()); localize(); });
 })();
+
+// "Move to" starts on the card's own stage, so Move would do nothing: keep it disabled until a
+// different stage is picked (second UI review, 2026-12-07). Without JS the button stays usable.
+(function () {
+  function current(sel) {
+    for (var i = 0; i < sel.options.length; i++) if (sel.options[i].defaultSelected) return sel.options[i].value;
+    return "";
+  }
+  function sync(root) {
+    (root || document).querySelectorAll("form.bmove").forEach(function (f) {
+      var sel = f.querySelector("select[name=stage]"), b = f.querySelector("button[type=submit]");
+      if (sel && b) b.disabled = sel.value === current(sel);
+    });
+  }
+  document.addEventListener("change", function (e) {
+    var f = e.target.closest && e.target.closest("form.bmove");
+    if (f) sync(f.parentNode);
+  });
+  document.addEventListener("DOMContentLoaded", function () {
+    sync();
+    var board = document.getElementById("board");
+    if (board && window.MutationObserver) new MutationObserver(function () { sync(board); }).observe(board, { childList: true, subtree: true });
+  });
+  document.addEventListener("htmx:afterSwap", function () { sync(); });
+})();

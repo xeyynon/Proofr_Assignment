@@ -445,6 +445,11 @@ document.addEventListener("click", function (e) {
   var input = box && box.querySelector("form.letter input[name=subject]");
   if (!input) return;
   input.value = b.getAttribute("data-subject");
+  var meter = box.querySelector(".meter-line");
+  if (meter) {
+    var n = input.value.trim().split(/\s+/).filter(Boolean).length;
+    meter.textContent = meter.textContent.replace(/subject of \d+ words?/, "subject of " + n + " word" + (n === 1 ? "" : "s"));
+  }
   input.dispatchEvent(new Event("input", { bubbles: true }));
   input.focus();
 });

@@ -502,7 +502,8 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 /* Background: form sub-headings read as section breaks, not field labels */
 .panel h3.form-sub { margin-top: var(--s6); padding-top: var(--s4); box-shadow: 0 -1px 0 var(--border-subtle); font-size: 1.05rem; }
 @media (max-width: 760px) {
-  .why-now { flex-wrap: wrap; }
+  .why-now { display: block; }
+  .why-now-k { margin-right: var(--s2); }
   .people-rest .person { padding: var(--s3) var(--s4); gap: var(--s3); }
 }
 @media (max-width: 640px) {
@@ -516,3 +517,13 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 /* Subject options and length meter on the review screen (2026-12-07). */
 .subject-opts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); margin: calc(-1 * var(--s2)) 0 var(--s3); }
 .meter-line { margin: 0 0 var(--s3); }
+
+/* Second UI review (2026-12-07c). Quiet buttons on the review screen keep an outline so they read as buttons. */
+.draft .btn.quiet { border-color: var(--field-line); }
+.subject-opts .btn.small { font-weight: 500; }
+/* The letter grows with its text, so the sign-off is never clipped on phones. */
+.letter textarea { field-sizing: content; }
+/* Founders with no shared background: one divided list instead of 25 cards. */
+.people-rest { gap: 0; background: var(--surface-card); border-radius: var(--radius-card); overflow: hidden; }
+.people-rest .person { border-radius: 0; }
+.people-rest .person + .person { box-shadow: 0 -1px 0 var(--border-subtle); }
