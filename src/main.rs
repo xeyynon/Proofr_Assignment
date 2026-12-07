@@ -37,6 +37,10 @@ async fn main() -> anyhow::Result<()> {
         mailer: mail::Mailer::from_env(),
         reading: std::sync::atomic::AtomicBool::new(false),
     });
+    // A public demo starts on the synthetic sample, so a visitor never needs to add personal data.
+    if web::public_demo() && app.store.lock().unwrap().profile().name.is_empty() {
+        let _ = web::load_sample(axum::extract::State(app.clone())).await;
+    }
     println!(
         "pool: {} companies, {} founders, {} facts, {} email candidates; demo mode: {}",
         app.pool.companies.len(),
@@ -84,7 +88,11 @@ async fn main() -> anyhow::Result<()> {
         .layer(middleware::from_fn(local_only))
         .with_state(app);
 
-    let addr = std::env::var("BIND").unwrap_or_else(|_| "0.0.0.0:8080".into());
+    // Hosts such as Render say which port to listen on through PORT.
+    let addr = match std::env::var("PORT") {
+        Ok(p) if !p.trim().is_empty() => format!("0.0.0.0:{}", p.trim()),
+        _ => std::env::var("BIND").unwrap_or_else(|_| "0.0.0.0:8080".into()),
+    };
     let listener = tokio::net::TcpListener::bind(&addr).await?;
     println!("listening on http://{addr}");
     axum::serve(listener, router).await?;
@@ -100,7 +108,7 @@ async fn local_only(req: Request, next: Next) -> Response {
         let h = req.headers();
         let get = |k: header::HeaderName| h.get(k).and_then(|v| v.to_str().ok()).map(str::to_string);
         let safe = matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS);
-        request_allowed(safe, get(header::HOST).as_deref(), get(header::ORIGIN).as_deref())
+        request_allowed(safe, get(header::HOST).as_deref(), get(header::ORIGIN).as_deref(), public_host().as_deref())
     };
     if !allowed {
         return (StatusCode::FORBIDDEN, "Sanjog only accepts requests from its own pages on this computer.").into_response();
@@ -123,17 +131,31 @@ fn host_name(host: &str) -> &str {
     host.split(':').next().unwrap_or(host)
 }
 
+/// The public host name a hosted demo answers to (PUBLIC_HOST, or Render's RENDER_EXTERNAL_HOSTNAME).
+/// Only in public demo mode: a personal copy with your CV and Gmail never answers a public name.
+fn public_host() -> Option<String> {
+    if !web::public_demo() {
+        return None;
+    }
+    ["PUBLIC_HOST", "RENDER_EXTERNAL_HOSTNAME"]
+        .iter()
+        .find_map(|k| std::env::var(k).ok().map(|v| v.trim().to_ascii_lowercase()).filter(|v| !v.is_empty()))
+}
+
 /// `safe` is true for GET, HEAD and OPTIONS. A missing Host (in-process tests) or a missing
 /// Origin (curl, a top-level navigation) is allowed; browsers send Origin on cross-site POSTs.
-pub fn request_allowed(safe: bool, host: Option<&str>, origin: Option<&str>) -> bool {
+/// `public` is the hosted demo's own name, if any (see public_host).
+pub fn request_allowed(safe: bool, host: Option<&str>, origin: Option<&str>, public: Option<&str>) -> bool {
     let Some(host) = host else { return true };
-    if !matches!(host_name(host).to_ascii_lowercase().as_str(), "localhost" | "127.0.0.1" | "[::1]") {
+    let name = host_name(host).to_ascii_lowercase();
+    let local = matches!(name.as_str(), "localhost" | "127.0.0.1" | "[::1]");
+    if !local && public != Some(name.as_str()) {
         return false;
     }
     match origin {
         _ if safe => true,
         None => true,
-        Some(o) => o.eq_ignore_ascii_case(&format!("http://{host}")),
+        Some(o) => o.eq_ignore_ascii_case(&format!("http://{host}")) || (!local && o.eq_ignore_ascii_case(&format!("https://{host}"))),
     }
 }
 
@@ -144,18 +166,25 @@ mod tests {
     #[test]
     fn local_pages_pass_and_other_sites_are_refused() {
         // Own pages, any port (parallel lanes run on other ports).
-        assert!(request_allowed(false, Some("localhost:8080"), Some("http://localhost:8080")));
-        assert!(request_allowed(false, Some("127.0.0.1:8091"), Some("http://127.0.0.1:8091")));
-        assert!(request_allowed(false, Some("[::1]:8080"), Some("http://[::1]:8080")));
-        assert!(request_allowed(false, Some("localhost:8080"), None));
-        assert!(request_allowed(true, Some("localhost:8080"), Some("https://accounts.google.com")));
-        assert!(request_allowed(false, None, None));
+        assert!(request_allowed(false, Some("localhost:8080"), Some("http://localhost:8080"), None));
+        assert!(request_allowed(false, Some("127.0.0.1:8091"), Some("http://127.0.0.1:8091"), None));
+        assert!(request_allowed(false, Some("[::1]:8080"), Some("http://[::1]:8080"), None));
+        assert!(request_allowed(false, Some("localhost:8080"), None, None));
+        assert!(request_allowed(true, Some("localhost:8080"), Some("https://accounts.google.com"), None));
+        assert!(request_allowed(false, None, None, None));
         // A web page posting a form here.
-        assert!(!request_allowed(false, Some("localhost:8080"), Some("https://evil.example")));
-        assert!(!request_allowed(false, Some("localhost:8080"), Some("null")));
-        assert!(!request_allowed(false, Some("localhost:8080"), Some("http://localhost:9999")));
+        assert!(!request_allowed(false, Some("localhost:8080"), Some("https://evil.example"), None));
+        assert!(!request_allowed(false, Some("localhost:8080"), Some("null"), None));
+        assert!(!request_allowed(false, Some("localhost:8080"), Some("http://localhost:9999"), None));
         // DNS rebinding: an attacker's name pointed at 127.0.0.1, even for GET.
-        assert!(!request_allowed(true, Some("evil.example:8080"), None));
-        assert!(!request_allowed(false, Some("localhost.evil.example"), Some("http://localhost.evil.example")));
+        assert!(!request_allowed(true, Some("evil.example:8080"), None, None));
+        assert!(!request_allowed(false, Some("localhost.evil.example"), Some("http://localhost.evil.example"), None));
+        // A hosted public demo answers its own name over HTTPS, and still refuses other sites.
+        let p = Some("sanjog.onrender.com");
+        assert!(request_allowed(true, Some("sanjog.onrender.com"), None, p));
+        assert!(request_allowed(false, Some("sanjog.onrender.com"), Some("https://sanjog.onrender.com"), p));
+        assert!(!request_allowed(false, Some("sanjog.onrender.com"), Some("https://evil.example"), p));
+        assert!(!request_allowed(true, Some("evil.example"), None, p));
+        assert!(!request_allowed(false, Some("localhost:8080"), Some("https://localhost:8080"), p));
     }
 }

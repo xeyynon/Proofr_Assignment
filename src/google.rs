@@ -57,6 +57,10 @@ fn env_nonempty(k: &str) -> Option<String> {
 
 /// (client_id, client_secret) when both are set.
 fn client() -> Option<(String, String)> {
+    // A shared public demo must never send from, or book into, the host's Google account.
+    if crate::web::public_demo() {
+        return None;
+    }
     Some((env_nonempty("GOOGLE_CLIENT_ID")?, env_nonempty("GOOGLE_CLIENT_SECRET")?))
 }
 

@@ -1,0 +1,14 @@
+# Render blueprint for the public demo (free plan). Render builds the Dockerfile and sets PORT
+# and RENDER_EXTERNAL_HOSTNAME itself. PUBLIC_DEMO keeps it safe to share: sample profile only,
+# no CV upload or personal details, no Gmail or SMTP, demo mode forced on, template mode (no model).
+services:
+  - type: web
+    name: sanjog
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PUBLIC_DEMO
+        value: "true"
+      - key: DEMO_MODE
+        value: "true"

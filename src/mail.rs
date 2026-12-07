@@ -23,11 +23,13 @@ impl Mailer {
         let user = std::env::var("SMTP_USER").unwrap_or_default();
         let pass = std::env::var("SMTP_PASS").unwrap_or_default();
         let host = std::env::var("SMTP_HOST").unwrap_or_else(|_| "smtp.gmail.com".into());
+        // A public demo never sends through a mail server and always stays in demo mode.
+        let public = crate::web::public_demo();
         Mailer {
             // Anything other than an explicit "false" keeps demo mode on.
-            demo_mode: std::env::var("DEMO_MODE").map(|v| v != "false").unwrap_or(true),
+            demo_mode: public || std::env::var("DEMO_MODE").map(|v| v != "false").unwrap_or(true),
             demo_recipient: std::env::var("DEMO_RECIPIENT").unwrap_or_else(|_| user.clone()),
-            smtp: if user.is_empty() || pass.is_empty() { None } else { Some((host, user, pass)) },
+            smtp: if public || user.is_empty() || pass.is_empty() { None } else { Some((host, user, pass)) },
         }
     }
 

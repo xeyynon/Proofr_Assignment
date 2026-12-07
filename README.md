@@ -27,6 +27,10 @@ The app works at once in **template mode** (no model). The `model-pull` service 
 
 The app listens on this computer only (`127.0.0.1:8080`): open it as `http://localhost:8080`, since other host names and LAN addresses get a 403. It has no login, so it also refuses form posts that come from any other website.
 
+## Public demo (hosted)
+
+`render.yaml` deploys a shared demo on Render's free plan with `PUBLIC_DEMO=true`. That mode is safe to share: it starts on the synthetic "Asha Test" profile, refuses CV uploads and personal details, turns Gmail and SMTP off, forces demo mode on, and runs in template mode because the free server has no room for the model. It is shared by everyone with the link and resets when the server restarts or sleeps. For your own CV, the local model and Gmail, run it on your computer as above.
+
 ## Connect Gmail and Google Calendar (optional)
 
 With Google connected, test emails go out through your own Gmail, and "Schedule a call" puts an event with a Google Meet link on your calendar. Sanjog asks Google for two things only, sending email and adding calendar events. It never reads your inbox. Without Google, sending uses SMTP or your mail app, and a call can still be added from an `.ics` file or a Google Calendar link.

@@ -56,7 +56,16 @@ pub struct Nav {
     pub drafts_limit: i64,
     pub drafts_pct: i64,
     pub sample: bool,
+    pub public_demo: bool,
 }
+
+/// A hosted copy shared by everyone with the link (env PUBLIC_DEMO=true): sample profile only,
+/// no CV upload or personal details, no Gmail or SMTP, demo mode forced on.
+pub fn public_demo() -> bool {
+    matches!(std::env::var("PUBLIC_DEMO").map(|v| v.trim().to_ascii_lowercase()).as_deref(), Ok("true") | Ok("1"))
+}
+
+const PUBLIC_DEMO_MSG: &str = "This public demo is shared by everyone with the link, so it uses the sample profile only and never stores a CV or personal details. To use your own, run Sanjog on your computer (see the README on GitHub).";
 
 pub(crate) async fn nav(app: &App, active: &'static str) -> Nav {
     let ok = app.llm.available().await;
@@ -79,6 +88,7 @@ pub(crate) async fn nav(app: &App, active: &'static str) -> Nav {
         drafts_limit: limit,
         drafts_pct: (used * 100 / limit.max(1)).min(100),
         sample: app.store.lock().unwrap().is_sample(),
+        public_demo: public_demo(),
     }
 }
 
@@ -265,6 +275,9 @@ pub async fn cv_file(State(app): State<Shared>) -> Response {
 }
 
 pub async fn upload_cv(State(app): State<Shared>, mut mp: Multipart) -> Response {
+    if public_demo() {
+        return Redirect::to(&format!("/background?msg={}", mail::urlencode(PUBLIC_DEMO_MSG))).into_response();
+    }
     let mut text = String::new();
     let mut answers: HashMap<String, String> = HashMap::new();
     // The uploaded file itself (filename, mime, bytes), kept only once the text is accepted below.
@@ -512,6 +525,9 @@ pub struct ProfileForm {
 }
 
 pub async fn save_profile(State(app): State<Shared>, Form(f): Form<ProfileForm>) -> Response {
+    if public_demo() {
+        return Redirect::to(&format!("/background?msg={}", mail::urlencode(PUBLIC_DEMO_MSG))).into_response();
+    }
     if let Err(e) = apply_profile(&app, &f) {
         return err(e);
     }
@@ -563,6 +579,9 @@ fn chips(app: &App) -> Response {
 }
 
 pub async fn add_fact(State(app): State<Shared>, Form(f): Form<AddFact>) -> Response {
+    if public_demo() {
+        return err(PUBLIC_DEMO_MSG);
+    }
     if GROUPS.iter().any(|(k, _)| *k == f.fact_type) {
         let s = app.store.lock().unwrap();
         // "Rust" typed by hand is the same fact as "rust" read from the CV (audit F16).
