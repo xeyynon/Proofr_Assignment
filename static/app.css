@@ -398,3 +398,6 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 .attach .btn.small { margin-left: var(--s1); }
 /* Small buttons still meet the 44 px touch target on touch screens (UI-73; review finding 2026-12-07) */
 @media (pointer: coarse) { .btn.small { min-height: 44px; } }
+/* Plans review fixes 2026-12-07: pay buttons share one height; the demo note sits under each button */
+.plan form .btn { min-height: 48px; }
+.demo-pay { margin: var(--s2) 0 0; }

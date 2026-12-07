@@ -1294,7 +1294,7 @@ pub async fn redeem(State(app): State<Shared>, Form(f): Form<RedeemForm>) -> Res
         "That does not look like an invite code (SANJOG- and 5 letters or digits).".to_string()
     } else {
         match app.store.lock().unwrap().redeem(&code, INVITE_BONUS) {
-            Ok(true) => format!("Code accepted: {INVITE_BONUS} extra free drafts this month. Your friend gets {INVITE_BONUS} too."),
+            Ok(true) => format!("Code accepted: {INVITE_BONUS} extra free drafts for you this month. (Demo: with no accounts here, the code's owner is not credited.)"),
             Ok(false) => "You have already used an invite code, or this is your own code.".to_string(),
             Err(e) => format!("Could not redeem: {e}"),
         }

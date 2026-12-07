@@ -42,6 +42,7 @@
     <form action="/plan/buy" method="post">
       <input type="hidden" name="pass" value="{{ p.kind }}">
       <button class="btn{% if p.days == 7 %} primary{% endif %}" type="submit">Pay &#8377;{% if student %}{{ p.student_price }}{% else %}{{ p.price }}{% endif %} via UPI</button>
+      <p class="caption-1 demo-pay">Demo: starts the pass without taking any payment.</p>
     </form>
     {% endif %}
   </section>
@@ -59,7 +60,8 @@
     <p class="caption-1">In this demo the email ending is the only check; a real launch would send a one-time code to that address.</p>
   </section>
   <section class="panel">
-    <h2>Invite a friend, both get 5 drafts</h2>
+    <h2>Invite a friend</h2>
+    <p>When a friend enters your code, you each get 5 extra free drafts. In this demo there are no accounts, so a code is only checked for its shape and only the person entering it is credited.</p>
     <p>Your code: <code class="invite">{{ invite_code }}</code></p>
     {% if redeemed.is_empty() %}
     <form class="redeem" action="/plan/redeem" method="post">

@@ -75,6 +75,6 @@
       <button class="btn primary" type="submit">Draft an email</button>
     </form>
     {% endif %}
-    <a class="btn" href="/prep/{{ m.founder.founder_id }}">Call prep sheet{% if !pro %}<span class="pro-tag">Pro</span>{% endif %}</a>
+    <a class="btn" href="/prep/{{ m.founder.founder_id }}">Call prep sheet{% if !pro %}<span class="pro-tag"><span class="sr-only"> (</span>needs a pass<span class="sr-only">)</span></span>{% endif %}</a>
   </div>
 </aside>
