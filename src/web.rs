@@ -781,6 +781,11 @@ pub async fn profile(State(app): State<Shared>, headers: axum::http::HeaderMap, 
     let Some((i, m)) = matches.into_iter().enumerate().find(|(_, m)| m.founder.founder_id == id) else {
         return no_such_founder(&headers);
     };
+    // Opened as a page (a shared or bookmarked link), not an htmx swap: show the full People page
+    // with this profile open, instead of a bare fragment.
+    if !headers.contains_key("hx-request") {
+        return Redirect::to(&format!("/people?open={}", mail::urlencode(&id))).into_response();
+    }
     let id_company = m.company.company_id.clone();
     let mut src = Sources::default();
     let shared_rows = m
