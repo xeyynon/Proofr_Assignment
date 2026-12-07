@@ -16,6 +16,8 @@ Screenshots use a synthetic test profile ("Asha Test") against the real founder 
 
 ## Run it
 
+Needs Docker with Compose v2 (Docker Desktop is fine). The first build downloads the Rust image and compiles for a few minutes; the optional model download is a few GB.
+
 ```bash
 git clone https://github.com/xeyynon/Proofr_Assignment.git
 cd Proofr_Assignment
@@ -72,8 +74,8 @@ Then:
 
 **Beyond Mapped**
 - **Why now:** each founder shows a sourced reason to write today (hiring, a recent round, an open-roles page), and drafts use it. You can filter to only those founders.
-- **Follow-ups:** marking an email Sent sets a follow-up 7 days later. Due ones rise to the top of Track, and "Draft follow-up" writes a short fact-checked nudge.
-- **Call prep sheet:** a printable page per founder with what you share, why now, their background, your one-line pitch, questions built from their facts, and sources.
+- **Follow-ups:** marking an email Sent sets a follow-up 7 days later. Due ones rise to the top of Track, and "Draft follow-up" writes a short fact-checked nudge (needs a pass; in this demo a pass starts free from Plans).
+- **Call prep sheet:** a printable page per founder with what you share, why now, their background, your one-line pitch, questions built from their facts, and sources (needs a pass, as above).
 - **CV attached:** your uploaded CV goes with each test send, with a per-draft "Don't attach" switch. The screen says plainly when a mail-app link can't carry the file.
 - **Gmail and Google Calendar:** send through your own Gmail and book a call as a calendar event with a Meet link (see *Connect Gmail and Google Calendar* above). The founder is never invited in demo mode.
 - **Settings and Ctrl+K:** a Settings page shows how the app is set up (never the SMTP password). A command palette (Ctrl+K) jumps to any step or founder.
@@ -87,7 +89,7 @@ Then:
 
 ## Stack
 
-Rust (axum 0.8, Askama, rusqlite with bundled SQLite, lettre, reqwest) · Gmail and Google Calendar APIs over OAuth 2.0, optional · htmx 2.0.11, vendored · plain CSS with light and dark tokens · Ollama + Qwen3.5 4B, optional. One binary in a 148 MB image, ₹0 to run locally.
+Rust (axum 0.8, Askama, rusqlite with bundled SQLite, lettre, reqwest) · Gmail and Google Calendar APIs over OAuth 2.0, optional · htmx 2.0.11, vendored · plain CSS with light and dark tokens · Ollama + Qwen3.5 4B, optional. One binary in an image of about 150 MB, ₹0 to run locally.
 
 ## Development
 
