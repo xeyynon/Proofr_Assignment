@@ -49,7 +49,6 @@ html[data-nav="rail"] .shell { grid-template-columns: var(--side-w-rail) minmax(
   border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--surface-card);
   color: var(--text-secondary); cursor: pointer;
 }
-.side-toggle:hover { color: var(--text-primary); border-color: var(--field-line); }
 .side-toggle .icon { transition: transform var(--dur-standard) var(--ease-out); }
 
 /* Steps: the current step is a tile in the page colour, flush with the rail's right edge,
@@ -60,7 +59,6 @@ html[data-nav="rail"] .shell { grid-template-columns: var(--side-w-rail) minmax(
   border-radius: var(--radius) 0 0 var(--radius); color: var(--text-secondary); text-decoration: none; font-weight: 500;
   white-space: nowrap;
 }
-.steps a:hover { color: var(--text-primary); background: var(--surface-sunk); }
 .steps a[aria-current="page"] { background: var(--surface-page); color: var(--text-primary); font-weight: 650; }
 .steps .step-n {
   display: inline-grid; place-items: center; width: 22px; height: 22px; flex-shrink: 0; border-radius: 50%;
@@ -132,16 +130,13 @@ textarea { resize: vertical; }
   background: var(--surface-sunk); border: 1px solid transparent; border-radius: var(--radius);
   cursor: pointer; text-decoration: none; white-space: nowrap;
 }
-.btn:hover { border-color: var(--field-line); }
 .btn:active { transform: translateY(1px); }
 .btn.primary { min-height: 48px; background: var(--action-primary); color: var(--on-action); font-weight: 700; border: 1.5px solid var(--action-edge); box-shadow: inset 0 -3px 0 var(--black-a12); }
-.btn.primary:hover { background: var(--action-primary-hover); border-color: var(--action-edge); }
 .btn.quiet { background: none; }
 .btn.small { min-height: 34px; padding: 2px var(--s3); font-size: 0.85rem; }
 .btn.wide { width: 100%; margin-top: var(--s4); }
 .btn[aria-busy="true"] { opacity: 0.7; cursor: progress; }
 .btn:disabled { color: var(--text-secondary); background: none; border-color: var(--border-subtle); cursor: not-allowed; }
-.btn:disabled:hover { border-color: var(--border-subtle); }
 .textlink { background: none; border: none; padding: 0; font: inherit; color: var(--link); text-decoration: underline; cursor: pointer; }
 .textlink.warn { color: var(--status-warn-ink); }
 .notice { background: var(--surface-card); border-radius: var(--radius); padding: var(--s3) var(--s4); margin: 0 0 var(--s4); }
@@ -159,7 +154,6 @@ textarea { resize: vertical; }
 .fact { display: inline-flex; align-items: center; gap: var(--s1); padding: 2px 2px 2px var(--s3); background: var(--surface-sunk); border-radius: var(--radius-sm); font-size: 0.92rem; }
 .fact .src { color: var(--text-secondary); font-size: 0.8rem; }
 .fact .x { display: inline-grid; place-items: center; width: 28px; height: 28px; border: none; background: none; color: var(--text-secondary); cursor: pointer; border-radius: var(--radius-sm); }
-.fact .x:hover { color: var(--status-warn-ink); }
 .add-fact { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s2); margin-top: var(--s4); align-items: center; }
 .add-fact select, .add-fact input { margin-top: 0; }
 
@@ -179,7 +173,6 @@ textarea { resize: vertical; }
 .person-main { all: unset; grid-area: main; cursor: pointer; display: grid; gap: var(--s1); min-width: 0; }
 .person-main:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; border-radius: var(--radius-sm); }
 .person-main .name { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.01em; }
-.person-main:hover .name { text-decoration: underline; text-underline-offset: 0.18em; }
 .person-main .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .reasons-line { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s5); margin-top: var(--s2); font-size: 0.97rem; }
 .reason b { font-weight: 650; }
@@ -236,7 +229,6 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 .review { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--s5); align-items: start; }
 .queue ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .queue a { display: grid; padding: var(--s3) var(--s4); text-decoration: none; color: var(--text-primary); border-radius: var(--radius); }
-.queue a:hover { background: var(--surface-card); }
 .queue a[aria-current="true"] { background: var(--surface-card); font-weight: 700; outline: 2px solid var(--select-ring); outline-offset: -2px; }
 .queue .meta { font-weight: 400; }
 .draft { background: var(--surface-card); border-radius: var(--radius-card); padding: var(--s6); }
@@ -361,6 +353,26 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
   .track td { padding: var(--s2) 0; }
   .track td[data-label]::before { content: attr(data-label); display: block; margin-bottom: var(--s1); font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); }
   .track td.save-cell .btn { width: 100%; }
+}
+
+/* Hover only where a pointer can hover, so touch screens do not keep a stuck hover state (audit F34, UI-69) */
+@media (hover: hover) and (pointer: fine) {
+  .side-toggle:hover { color: var(--text-primary); border-color: var(--field-line); }
+  .steps a:hover { color: var(--text-primary); background: var(--surface-sunk); }
+  .btn:hover { border-color: var(--field-line); }
+  .btn.primary:hover { background: var(--action-primary-hover); border-color: var(--action-edge); }
+  .btn:disabled:hover { border-color: var(--border-subtle); }
+  .fact .x:hover { color: var(--status-warn-ink); }
+  .person-main:hover .name { text-decoration: underline; text-underline-offset: 0.18em; }
+  .queue a:hover { background: var(--surface-card); }
+}
+
+/* Windows high contrast: cards keep an edge and the current step keeps a mark (audit F31, UI-147) */
+@media (forced-colors: active) {
+  .panel, .person, .draft, .table-wrap, .notice, .drawer { border: 1px solid CanvasText; }
+  .steps .step-n { border: 1px solid CanvasText; }
+  .steps a[aria-current="page"] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .steps a[aria-current="page"] .step-n { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }
 
 /* Touch (UI-73, UI-133) */
