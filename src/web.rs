@@ -196,6 +196,15 @@ struct BackgroundPage {
     msg: String,
     n_facts: usize,
     reading: bool,
+    /// The stored CV file, if any: name, size in KB (rounded up) and when it was uploaded.
+    cv_name: String,
+    cv_kb: i64,
+    cv_uploaded: String,
+}
+
+/// Size in KB, rounded up so a small file is not shown as 0 KB.
+fn kb(size: i64) -> i64 {
+    (size + 1023) / 1024
 }
 
 #[derive(Template)]
@@ -213,21 +222,54 @@ pub struct Msg {
 
 pub async fn background(State(app): State<Shared>, Query(q): Query<Msg>) -> Response {
     let nav = nav(&app, "background").await;
-    let (p, facts) = {
+    let (p, facts, cv) = {
         let s = app.store.lock().unwrap();
-        (s.profile(), s.facts())
+        (s.profile(), s.facts(), s.cv_file_meta())
     };
     let n_facts = facts.len();
     let reading = app.reading.load(Ordering::SeqCst);
-    page(BackgroundPage { nav, p, groups: groups(facts), msg: q.msg, n_facts, reading })
+    let (cv_name, cv_kb, cv_uploaded) = cv.map(|m| (m.filename, kb(m.size), m.uploaded_at)).unwrap_or_default();
+    page(BackgroundPage { nav, p, groups: groups(facts), msg: q.msg, n_facts, reading, cv_name, cv_kb, cv_uploaded })
+}
+
+/// Keep only [A-Za-z0-9._-], at most 80 characters; empty becomes `fallback`.
+fn safe_filename(name: &str, fallback: &str) -> String {
+    let base = name.rsplit(['/', '\\']).next().unwrap_or("");
+    let clean: String = base
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+        .take(80)
+        .collect();
+    // A name with nothing usable before the extension (e.g. all Devanagari) becomes the fallback, not ".pdf".
+    let stem = clean.rsplit_once('.').map(|(s, _)| s).unwrap_or(&clean);
+    if stem.chars().any(|c| c.is_ascii_alphanumeric()) { clean } else { fallback.to_string() }
+}
+
+/// GET /cv/file: the stored CV, shown inline so the user can check what will be attached.
+pub async fn cv_file(State(app): State<Shared>) -> Response {
+    let Some((name, mime, bytes)) = app.store.lock().unwrap().cv_file() else {
+        return (StatusCode::NOT_FOUND, "No CV file is stored. Upload a PDF or .txt on the Background screen.").into_response();
+    };
+    (
+        [
+            (header::CONTENT_TYPE, mime),
+            (header::CONTENT_DISPOSITION, format!("inline; filename=\"{name}\"")),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
+        ],
+        bytes,
+    )
+        .into_response()
 }
 
 pub async fn upload_cv(State(app): State<Shared>, mut mp: Multipart) -> Response {
     let mut text = String::new();
     let mut answers: HashMap<String, String> = HashMap::new();
+    // The uploaded file itself (filename, mime, bytes), kept only once the text is accepted below.
+    let mut file: Option<(String, String, Vec<u8>)> = None;
     while let Ok(Some(field)) = mp.next_field().await {
         let name = field.name().unwrap_or("").to_string();
-        let file_name = field.file_name().unwrap_or("").to_lowercase();
+        let original_name = field.file_name().unwrap_or("").to_string();
+        let file_name = original_name.to_lowercase();
         let Ok(bytes) = field.bytes().await else { continue };
         if name == "cv" && !bytes.is_empty() {
             if bytes.len() > 5 * 1024 * 1024 {
@@ -239,8 +281,12 @@ pub async fn upload_cv(State(app): State<Shared>, mut mp: Multipart) -> Response
                     Ok(Ok(t)) => text.push_str(&t),
                     _ => return Redirect::to("/background?msg=Could+not+read+text+from+that+PDF.+Is+it+a+scan%3F+Paste+the+text+instead.").into_response(),
                 }
+                file = Some((safe_filename(&original_name, "cv.pdf"), "application/pdf".into(), bytes.to_vec()));
             } else {
                 text.push_str(&String::from_utf8_lossy(&bytes));
+                if file_name.ends_with(".txt") {
+                    file = Some((safe_filename(&original_name, "cv.txt"), "text/plain".into(), bytes.to_vec()));
+                }
             }
         } else if name == "cv_text" {
             text.push_str(&String::from_utf8_lossy(&bytes));
@@ -269,7 +315,14 @@ pub async fn upload_cv(State(app): State<Shared>, mut mp: Multipart) -> Response
     if text.trim().len() < 40 {
         return Redirect::to("/background?msg=Add+a+CV+PDF+or+paste+at+least+a+few+lines+of+profile+text.").into_response();
     }
-    let _ = app.store.lock().unwrap().set_sample(false);
+    {
+        let s = app.store.lock().unwrap();
+        let _ = s.set_sample(false);
+        // Pasted text never creates or replaces the stored file; only an accepted PDF or .txt upload does.
+        if let Some((name, mime, bytes)) = &file {
+            let _ = s.save_cv_file(name, mime, bytes);
+        }
+    }
     let msg = ingest_cv(&app, text).await;
     Redirect::to(&format!("/background?msg={}", mail::urlencode(&msg))).into_response()
 }
@@ -665,6 +718,10 @@ pub struct DraftView {
     pub sends_to: String,
     pub flagged: usize,
     pub stage: String,
+    /// The stored CV file's name (empty when none) and size in KB, and whether this draft attaches it.
+    pub cv_name: String,
+    pub cv_kb: i64,
+    pub attach: bool,
 }
 
 #[derive(Template)]
@@ -692,10 +749,11 @@ fn draft_view(app: &App, d: Draft) -> DraftView {
     let f = app.pool.founder(&d.founder_id);
     let c = f.and_then(|f| app.pool.company(&f.company_id));
     let email = app.pool.best_email(&d.founder_id);
-    let (store_email, stage) = {
+    let (store_email, stage, cv, attach) = {
         let s = app.store.lock().unwrap();
-        (s.profile().email, s.outreach(&d.founder_id).map(|o| o.stage).unwrap_or_default())
+        (s.profile().email, s.outreach(&d.founder_id).map(|o| o.stage).unwrap_or_default(), s.cv_file_meta(), s.attach_cv(&d.founder_id))
     };
+    let (cv_name, cv_kb) = cv.map(|m| (m.filename, kb(m.size))).unwrap_or_default();
     let to = email.map(|e| e.address.clone()).unwrap_or_default();
     let flagged = d.claims.iter().filter(|c| !c.supported).count();
     DraftView {
@@ -708,6 +766,9 @@ fn draft_view(app: &App, d: Draft) -> DraftView {
         to,
         flagged,
         stage,
+        cv_name,
+        cv_kb,
+        attach,
         d,
     }
 }
@@ -770,7 +831,10 @@ impl NoDraft {
 }
 
 fn check_quota(app: &App) -> Result<(), NoDraft> {
-    if !is_pro(app) && app.store.lock().unwrap().drafts_this_month() >= draft_limit(app) {
+    // Read the limit first: a lock guard in the condition lives to its end, and draft_limit locks too (deadlock).
+    let limit = draft_limit(app);
+    let used = app.store.lock().unwrap().drafts_this_month();
+    if !is_pro(app) && used >= limit {
         return Err(NoDraft::Limit);
     }
     Ok(())
@@ -916,16 +980,28 @@ pub async fn send(State(app): State<Shared>, Path(id): Path<String>, Form(f): Fo
             note: "Some sentences are not backed by a stored fact. Edit them, or tick the box to confirm they are true.".into(),
         });
     }
-    let profile_email = app.store.lock().unwrap().profile().email;
-    let note = match app.mailer.send(&v.to, &profile_email, &v.founder_name, &d.subject, &d.body).await {
+    let (profile_email, attachment) = {
+        let s = app.store.lock().unwrap();
+        (s.profile().email, if v.attach { s.cv_file() } else { None })
+    };
+    let attached = attachment.as_ref().map(|(name, _, _)| askama_escape(name));
+    let note = match app.mailer.send(&v.to, &profile_email, &v.founder_name, &d.subject, &d.body, attachment).await {
         Ok(mail::Outcome::Sent { to }) => {
             let s = app.store.lock().unwrap();
             let _ = s.set_stage(&id, "Sent");
             let _ = s.log(&id, &format!("Test email sent to {to}"));
-            format!("Sent a test copy to {to}. Marked as Sent.")
+            let to = askama_escape(&to);
+            match &attached {
+                Some(name) => format!("Sent a test copy to {to} with your CV ({name}) attached. Marked as Sent."),
+                None => format!("Sent a test copy to {to}. Marked as Sent."),
+            }
         }
         Ok(mail::Outcome::NotConfigured { compose_url }) => {
-            format!("SMTP is not set up on this server, so nothing was sent. <a href=\"{}\">Open it in your mail app</a> (addressed to you), then mark it Sent on the Track screen.", askama_escape(&compose_url))
+            let mut n = format!("SMTP is not set up on this server, so nothing was sent. <a href=\"{}\">Open it in your mail app</a> (addressed to you), then mark it Sent on the Track screen.", askama_escape(&compose_url));
+            if let Some(name) = &attached {
+                n.push_str(&format!(" A mail link cannot carry files, so attach {name} yourself."));
+            }
+            n
         }
         Err(e) => format!("Send failed: {}", askama_escape(&e.to_string())),
     };
@@ -934,6 +1010,28 @@ pub async fn send(State(app): State<Shared>, Path(id): Path<String>, Form(f): Fo
     page(DraftPartial {
             v,
             model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: app.mailer.smtp_ready(), demo_mode: app.mailer.demo_mode, note })
+}
+
+#[derive(Deserialize)]
+pub struct AttachForm {
+    #[serde(default)]
+    attach: String,
+}
+
+/// POST /drafts/{id}/attach: choose whether this draft's send carries the stored CV file.
+pub async fn set_attach(State(app): State<Shared>, Path(id): Path<String>, Form(f): Form<AttachForm>) -> Response {
+    let on = f.attach == "on";
+    let d = {
+        let s = app.store.lock().unwrap();
+        let Some(d) = s.draft(&id) else { return err("Save a draft first.") };
+        let _ = s.set_attach(&id, on);
+        d
+    };
+    let v = draft_view(&app, d);
+    let note = if on { "CV will be attached." } else { "CV will not be attached." };
+    page(DraftPartial {
+            v,
+            model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: app.mailer.smtp_ready(), demo_mode: app.mailer.demo_mode, note: note.into() })
 }
 
 /// Pro: replace the draft with a short follow-up and open it in review.

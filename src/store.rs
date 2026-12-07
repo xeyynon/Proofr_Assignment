@@ -51,6 +51,14 @@ pub struct Draft {
     pub updated_at: String,
 }
 
+/// The stored CV file without its bytes.
+#[derive(Debug, Clone)]
+pub struct CvMeta {
+    pub filename: String,
+    pub size: i64,
+    pub uploaded_at: String,
+}
+
 #[derive(Debug, Clone)]
 pub struct Outreach {
     pub founder_id: String,
@@ -137,8 +145,13 @@ impl Store {
                id INTEGER PRIMARY KEY CHECK (id = 1), plan TEXT NOT NULL DEFAULT 'free');
              INSERT OR IGNORE INTO account (id) VALUES (1);
              CREATE TABLE IF NOT EXISTS usage (
-               month TEXT PRIMARY KEY, drafts INTEGER NOT NULL DEFAULT 0);",
+               month TEXT PRIMARY KEY, drafts INTEGER NOT NULL DEFAULT 0);
+             CREATE TABLE IF NOT EXISTS cv_file (
+               id INTEGER PRIMARY KEY CHECK (id = 1), filename TEXT NOT NULL, mime TEXT NOT NULL,
+               bytes BLOB NOT NULL, size INTEGER NOT NULL, uploaded_at TEXT NOT NULL);",
         )?;
+        // Per-draft choice to attach the stored CV; ignore the error when the column already exists.
+        let _ = conn.execute("ALTER TABLE drafts ADD COLUMN attach_cv INTEGER NOT NULL DEFAULT 1", []);
         // Added after first release; ignore the error when the column already exists.
         for col in [
             "sample INTEGER NOT NULL DEFAULT 0",
@@ -338,6 +351,7 @@ impl Store {
     pub fn delete_all(&self) -> anyhow::Result<()> {
         self.conn.execute_batch(
             "DELETE FROM user_facts; DELETE FROM drafts; DELETE FROM outreach; DELETE FROM events;
+             DELETE FROM cv_file;
              UPDATE profile SET name='',email='',headline='',ask='',hometown='',time_on='',other='',
                sectors='',stages='',cities='',remote=0,cv_text='' WHERE id=1;",
         )?;
@@ -374,6 +388,48 @@ impl Store {
             self.set_stage(&d.founder_id, "Drafted")?;
         }
         Ok(())
+    }
+
+    /// Whether this draft's send should carry the stored CV. True when not set (the column default).
+    pub fn attach_cv(&self, founder_id: &str) -> bool {
+        self.conn
+            .query_row("SELECT attach_cv FROM drafts WHERE founder_id=?1", params![founder_id], |r| r.get::<_, i64>(0))
+            .map(|v| v != 0)
+            .unwrap_or(true)
+    }
+
+    pub fn set_attach(&self, founder_id: &str, on: bool) -> anyhow::Result<()> {
+        self.conn.execute("UPDATE drafts SET attach_cv=?2 WHERE founder_id=?1", params![founder_id, on as i64])?;
+        Ok(())
+    }
+
+    /// Keep the uploaded CV file (one per user) so it can be attached to emails.
+    pub fn save_cv_file(&self, filename: &str, mime: &str, bytes: &[u8]) -> anyhow::Result<()> {
+        self.conn.execute(
+            "INSERT INTO cv_file (id,filename,mime,bytes,size,uploaded_at) VALUES (1,?1,?2,?3,?4,?5)
+             ON CONFLICT(id) DO UPDATE SET filename=?1,mime=?2,bytes=?3,size=?4,uploaded_at=?5",
+            params![filename, mime, bytes, bytes.len() as i64, now()],
+        )?;
+        Ok(())
+    }
+
+    pub fn cv_file_meta(&self) -> Option<CvMeta> {
+        self.conn
+            .query_row("SELECT filename,size,uploaded_at FROM cv_file WHERE id=1", [], |r| {
+                Ok(CvMeta { filename: r.get(0)?, size: r.get(1)?, uploaded_at: r.get(2)? })
+            })
+            .optional()
+            .ok()
+            .flatten()
+    }
+
+    /// (filename, mime, bytes) of the stored CV file.
+    pub fn cv_file(&self) -> Option<(String, String, Vec<u8>)> {
+        self.conn
+            .query_row("SELECT filename,mime,bytes FROM cv_file WHERE id=1", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .optional()
+            .ok()
+            .flatten()
     }
 
     pub fn outreach(&self, founder_id: &str) -> Option<Outreach> {
