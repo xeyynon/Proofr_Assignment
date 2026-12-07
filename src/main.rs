@@ -14,7 +14,7 @@ mod settings;
 mod google;
 
 use axum::routing::{get, post};
-use axum::{extract::DefaultBodyLimit, response::Redirect, Router};
+use axum::{extract::DefaultBodyLimit, Router};
 use axum::extract::Request;
 use axum::http::{header, Method, StatusCode};
 use axum::middleware::{self, Next};
