@@ -253,6 +253,18 @@ fn sentences(body: &str) -> Vec<String> {
 /// Check each sentence: every specific word (a capitalised word that is not the first word,
 /// any number, or any word not in a small common-word list that is also capitalised) must appear
 /// in an allowed fact. Greetings and sign-offs pass.
+/// Ordinary words that start a sentence and are not names (stopwords are skipped separately).
+const SENTENCE_OPENERS: &[&str] = &[
+    "congratulations", "saw", "noticed", "read", "since", "after", "before", "please", "hope", "hoping",
+    "currently", "recently", "given", "because", "while", "last", "next", "one", "some", "most", "many",
+    "all", "every", "each", "any", "then", "now", "today", "however", "still", "even", "only", "once",
+    "maybe", "perhaps", "sure", "great", "good", "nice", "wanted", "writing", "reaching", "sorry",
+    "apologies", "ps", "happy", "keen", "excited", "glad", "thanks", "thank", "best", "warm", "kind",
+    "sincerely", "regards", "cheers", "looking", "would", "could", "should", "can", "will", "do", "does",
+    "did", "have", "has", "had", "having", "being", "is", "are", "was", "were", "am", "outside", "besides",
+    "beyond", "also", "and", "but", "so", "yet", "or", "nor", "for", "in", "on", "at", "with", "without",
+];
+
 pub fn check(subject: &str, body: &str, allowed: &[(String, String, String)]) -> Vec<Claim> {
     let vocab: HashSet<String> = allowed
         .iter()
@@ -273,9 +285,14 @@ pub fn check(subject: &str, body: &str, allowed: &[(String, String, String)]) ->
             }
             let lw = norm(w);
             let is_number = w.chars().any(|c| c.is_ascii_digit());
-            let is_capital = i > 0 && w.chars().next().map(|c| c.is_uppercase()).unwrap_or(false);
+            // The first word of a sentence is capitalised anyway, so it counts as a name only when it
+            // is not an ordinary sentence opener: "Nasscom invited me." must be checked too
+            // (walkthrough review, 2026-12-07). No number is allowed without a fact behind it.
+            let starts_upper = w.chars().next().map(|c| c.is_uppercase()).unwrap_or(false);
+            let is_capital = starts_upper && (i > 0 || !SENTENCE_OPENERS.contains(&lw.as_str()));
             if (is_number || is_capital) && !stop.contains(lw.as_str()) {
-                let ok = lw.split(' ').all(|p| vocab.contains(p) || p == "15");
+                // Parts of a hyphenated word that are ordinary words ("Ex" in "Ex-Swiggy") need no fact.
+                let ok = lw.split(' ').all(|p| vocab.contains(p) || stop.contains(p));
                 if !ok {
                     unsupported.push(w.to_string());
                 }
@@ -634,5 +651,19 @@ mod tests {
         assert_eq!(bad.len(), 1);
         assert!(bad[0].unsupported.contains(&"Nasscom".to_string()));
         assert!(bad[0].unsupported.contains(&"2024".to_string()));
+    }
+
+    #[test]
+    fn a_name_that_opens_a_sentence_is_checked_too() {
+        let c = check("Hello", "Nasscom invited me to speak. Congratulations on the launch. Hope you are well.", &allowed());
+        let bad: Vec<_> = c.iter().filter(|c| !c.supported).collect();
+        assert_eq!(bad.len(), 1, "{c:?}");
+        assert_eq!(bad[0].unsupported, vec!["Nasscom".to_string()]);
+    }
+
+    #[test]
+    fn no_number_is_allowed_without_a_fact() {
+        let c = check("Hello", "Could we talk for 15 minutes?", &allowed());
+        assert!(c.iter().any(|c| c.unsupported.contains(&"15".to_string())), "{c:?}");
     }
 }
