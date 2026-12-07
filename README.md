@@ -4,6 +4,12 @@ A cold-email tool for reaching founders of Indian startups, built for the Proofr
 
 You add your CV and answer three questions. The tool ranks founders by what you have in common and how well their company fits you. It then drafts a short email that may only state facts it has a source for, and a checker flags any sentence it cannot back. You edit, send a test to yourself, and track what happens next. **It never emails a founder**: in demo mode the server rewrites every recipient to your own address.
 
+| Ranked founders, with a profile open | Review: the email and its fact check |
+|---|---|
+| ![Ranked founders with a profile open](docs/screenshots/people.png) | ![Review screen with fact check](docs/screenshots/review.png) |
+
+Screenshots use a synthetic test profile ("Asha Test") against the real founder pool.
+
 ## Run it
 
 ```bash
@@ -27,9 +33,9 @@ The app works at once in **template mode** (no model). The `model-pull` service 
 
 ## The database
 
-`data/` holds the founder pool as CSV, with a source URL and an exact quote for every fact. `python -I tools/check_provenance.py` re-fetches each page and confirms the quote is still there. Startups were found through the YC India directory and press, but facts come only from sites whose terms and robots.txt allow it (details in `data/README.md`).
+`data/` holds the founder pool as CSV: **15 Indian startups, 32 founders, 96 facts**, each with a source URL and an exact quote (all 96 re-confirmed against the live pages on 6 Dec 2026). `python -I tools/check_provenance.py` re-fetches each page and confirms the quote is still there. Startups were found through the YC India directory and press, but facts come only from sites whose terms and robots.txt allow it (details in `data/README.md`).
 
-**Founder emails:** published address → pattern guess (first@, first.last@ …) → MX lookup → SMTP `RCPT` check (nothing is sent) → catch-all probe. See `tools/find_emails.py`.
+**Founder emails:** published address → pattern guess (first@, first.last@ …) → MX lookup → SMTP `RCPT` check (nothing is sent) → catch-all probe. See `tools/find_emails.py`. On the 32 founders (6 Dec 2026): 1 personal address published, 5 pattern guesses confirmed Valid, 23 Risky (the domain also accepts a random address), 3 Unknown. Guessed addresses are masked in this public repo (`k***@coupl.money`).
 
 ## Stack
 
