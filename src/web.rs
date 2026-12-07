@@ -119,7 +119,7 @@ pub fn is_student_email(email: &str) -> bool {
     e.contains('@') && (e.ends_with(".ac.in") || e.ends_with(".edu") || e.ends_with(".edu.in"))
 }
 
-const PRO_ONLY: &str = "This needs a pass (from \u{20b9}39 for students). <a href=\"/plan\">See plans</a>";
+const PRO_ONLY: &str = "Rewriting with the model needs a pass (from \u{20b9}39 for students). In this demo a pass starts at once, with no payment. <a href=\"/plan\">See plans</a>";
 
 /// A sourced reason to write now: hiring, a funding round, or an open-roles page.
 pub struct Signal {
@@ -792,6 +792,28 @@ pub struct DraftView {
     pub cv_name: String,
     pub cv_kb: i64,
     pub attach: bool,
+    /// Display-only reminders before sending; they never block Send.
+    pub checks: Vec<String>,
+}
+
+/// Plain-words reminders for one draft: an unfilled name, a repeat send, a co-founder already
+/// contacted. Built only from stored data. `contacted` is (founder_id, stage, updated_at).
+pub fn presend_checks(body: &str, founder_id: &str, company_id: &str, pool: &Pool, contacted: &[(String, String, String)]) -> Vec<String> {
+    let mut out = Vec::new();
+    if body.contains("[your name]") {
+        out.push("The sign-off still says [your name]. Add your name on Background, or edit it here.".to_string());
+    }
+    let reached = |stage: &str| matches!(stage, "Sent" | "Replied" | "Call booked" | "Closed");
+    if let Some((_, stage, when)) = contacted.iter().find(|(id, st, _)| id == founder_id && reached(st)) {
+        let day = when.get(..10).unwrap_or(when);
+        out.push(format!("Already marked {stage} ({day}). Sending again sends another email."));
+    }
+    for (id, stage, _) in contacted.iter().filter(|(id, st, _)| id != founder_id && reached(st)) {
+        if let Some(f) = pool.founder(id).filter(|f| !company_id.is_empty() && f.company_id == company_id) {
+            out.push(format!("You already contacted {}, at the same company ({stage}). Founders compare notes, so say why you're writing to both.", f.name));
+        }
+    }
+    out
 }
 
 #[derive(Template)]
@@ -819,10 +841,13 @@ fn draft_view(app: &App, d: Draft) -> DraftView {
     let f = app.pool.founder(&d.founder_id);
     let c = f.and_then(|f| app.pool.company(&f.company_id));
     let email = app.pool.best_email(&d.founder_id);
-    let (store_email, stage, cv, attach) = {
+    let (store_email, stage, cv, attach, contacted) = {
         let s = app.store.lock().unwrap();
-        (s.profile().email, s.outreach(&d.founder_id).map(|o| o.stage).unwrap_or_default(), s.cv_file_meta(), s.attach_cv(&d.founder_id))
+        let contacted: Vec<(String, String, String)> =
+            s.outreach_all().into_iter().map(|o| (o.founder_id, o.stage, o.updated_at)).collect();
+        (s.profile().email, s.outreach(&d.founder_id).map(|o| o.stage).unwrap_or_default(), s.cv_file_meta(), s.attach_cv(&d.founder_id), contacted)
     };
+    let checks = presend_checks(&d.body, &d.founder_id, f.map(|f| f.company_id.as_str()).unwrap_or(""), &app.pool, &contacted);
     let (cv_name, cv_kb) = cv.map(|m| (m.filename, kb(m.size))).unwrap_or_default();
     let to = email.map(|e| e.address.clone()).unwrap_or_default();
     let flagged = d.claims.iter().filter(|c| !c.supported).count();
@@ -832,13 +857,18 @@ fn draft_view(app: &App, d: Draft) -> DraftView {
         to_status: email
             .map(|e| email_note(&e.method, &e.smtp_status, &e.address))
             .unwrap_or_else(|| "No address found.".into()),
-        sends_to: app.mailer.resolve(&to, &store_email),
+        // Same rule as send(): in demo mode a connected Gmail sends only to itself.
+        sends_to: {
+            let g = crate::google::status(app);
+            if app.mailer.demo_mode && g.connected() { g.connected_email } else { app.mailer.resolve(&to, &store_email) }
+        },
         to,
         flagged,
         stage,
         cv_name,
         cv_kb,
         attach,
+        checks,
         d,
     }
 }
@@ -914,7 +944,12 @@ async fn generate_one(app: &App, founder_id: &str, use_model: bool) -> Result<Dr
     if use_model && !is_pro(app) {
         return Err(NoDraft::ProOnly);
     }
-    check_quota(app)?;
+    // Rewriting or starting over on a founder who already has a draft is not a new draft:
+    // only the first draft per founder counts toward the free cap (research review, 2026-12-07).
+    let is_new = app.store.lock().unwrap().draft(founder_id).is_none();
+    if is_new {
+        check_quota(app)?;
+    }
     let (matches, p, facts) = ranked(app);
     let m = matches.into_iter().find(|m| m.founder.founder_id == founder_id).ok_or(NoDraft::Unknown)?;
     let d = if use_model && app.llm.available().await {
@@ -926,7 +961,9 @@ async fn generate_one(app: &App, founder_id: &str, use_model: bool) -> Result<Dr
     {
         let s = app.store.lock().unwrap();
         let _ = s.save_draft(&d);
-        let _ = s.count_draft();
+        if is_new {
+            let _ = s.count_draft();
+        }
     }
     app.store.lock().unwrap().draft(founder_id).ok_or(NoDraft::Unknown)
 }
@@ -1553,6 +1590,20 @@ mod tests {
             app.store.lock().unwrap().count_draft().unwrap();
         }
         assert!(matches!(quota_within_5s(&app), Err(NoDraft::Limit)));
+    }
+
+    #[test]
+    fn presend_checks_name_placeholder_and_repeat_send() {
+        let pool = Pool::default();
+        assert!(presend_checks("Hi,\n\nBest,\nAsha", "f1", "c1", &pool, &[]).is_empty());
+        let c = presend_checks("Best,\n[your name]", "f1", "c1", &pool, &[]);
+        assert_eq!(c.len(), 1);
+        assert!(c[0].contains("[your name]"));
+        let sent = vec![("f1".to_string(), "Sent".to_string(), "2026-12-07 10:00:00".to_string())];
+        let c = presend_checks("Best,\nAsha", "f1", "c1", &pool, &sent);
+        assert_eq!(c, vec!["Already marked Sent (2026-12-07). Sending again sends another email.".to_string()]);
+        let drafted = vec![("f1".to_string(), "Drafted".to_string(), "2026-12-07".to_string())];
+        assert!(presend_checks("Best,\nAsha", "f1", "c1", &pool, &drafted).is_empty());
     }
 
     #[test]

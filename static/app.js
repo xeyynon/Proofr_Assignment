@@ -402,3 +402,36 @@
     if (b) b.removeAttribute("aria-busy");
   });
 })();
+
+// Unsaved letter edits (research review, 2026-12-07): the fact check only re-runs on
+// "Save and check", so mark its verdict as stale once the text changes, and warn before
+// leaving the page with edits that were never saved.
+(function () {
+  var dirty = {};
+  document.addEventListener("input", function (e) {
+    var form = e.target.closest && e.target.closest("form.letter");
+    if (!form || dirty[form.id]) return;
+    dirty[form.id] = true;
+    var box = document.getElementById(form.id.replace(/^letter-/, "draft-"));
+    var verdict = box && box.querySelector(".verdict");
+    if (verdict && !box.querySelector(".verdict-stale")) {
+      verdict.style.opacity = "0.55";
+      var note = document.createElement("p");
+      note.className = "caption-1 verdict-stale";
+      note.setAttribute("role", "status");
+      note.textContent = "Edited since the last check. Use “Save and check” to run it again.";
+      verdict.insertAdjacentElement("afterend", note);
+    }
+  });
+  // Saving, sending or regenerating replaces the draft, so its edits are no longer at risk.
+  document.addEventListener("htmx:beforeRequest", function (e) {
+    var path = (e.detail && e.detail.pathInfo && e.detail.pathInfo.requestPath) || "";
+    var m = path.match(/^\/drafts\/([^/]+)\/(save|send|generate)/);
+    if (m) delete dirty["letter-" + decodeURIComponent(m[1])];
+  });
+  window.addEventListener("beforeunload", function (e) {
+    for (var k in dirty) {
+      if (dirty[k] && document.getElementById(k)) { e.preventDefault(); e.returnValue = ""; return ""; }
+    }
+  });
+})();
