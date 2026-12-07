@@ -66,9 +66,21 @@ pub struct Nav {
     pub signed_in: String,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Tests only: forces public_demo() on this thread. Route tests run the server on a
+    /// current-thread runtime, so every handler sees it, while setting PUBLIC_DEMO in the process
+    /// environment would leak into the other tests running in parallel.
+    pub static PUBLIC_DEMO_OVERRIDE: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
 /// A hosted copy shared by everyone with the link (env PUBLIC_DEMO=true): sample profile only,
 /// no CV upload or personal details, no Gmail or SMTP, demo mode forced on.
 pub fn public_demo() -> bool {
+    #[cfg(test)]
+    if let Some(v) = PUBLIC_DEMO_OVERRIDE.with(|c| c.get()) {
+        return v;
+    }
     matches!(std::env::var("PUBLIC_DEMO").map(|v| v.trim().to_ascii_lowercase()).as_deref(), Ok("true") | Ok("1"))
 }
 

@@ -13,6 +13,8 @@ mod onboard;
 mod settings;
 mod google;
 mod auth;
+#[cfg(test)]
+mod route_tests;
 
 use axum::routing::{get, post};
 use axum::{extract::DefaultBodyLimit, response::Redirect, Router};
@@ -47,7 +49,23 @@ async fn main() -> anyhow::Result<()> {
         app.mailer.demo_mode
     );
 
-    let router = Router::new()
+    let router = build_router(app, root);
+
+    // Hosts such as Render say which port to listen on through PORT.
+    let addr = match std::env::var("PORT") {
+        Ok(p) if !p.trim().is_empty() => format!("0.0.0.0:{}", p.trim()),
+        _ => std::env::var("BIND").unwrap_or_else(|_| "0.0.0.0:8080".into()),
+    };
+    let listener = tokio::net::TcpListener::bind(&addr).await?;
+    println!("listening on http://{addr}");
+    axum::serve(listener, router).await?;
+    Ok(())
+}
+
+/// The whole app: every route, the body limit and the local_only guard. main() serves it; the
+/// route tests build the same router.
+pub fn build_router(app: web::Shared, root: PathBuf) -> Router {
+    Router::new()
         .route("/health", get(|| async { "ok" }))
         .route("/background", get(web::background))
         .route("/background/cv", post(web::upload_cv))
@@ -85,17 +103,7 @@ async fn main() -> anyhow::Result<()> {
         .nest_service("/static", ServeDir::new(root.join("static")))
         .layer(DefaultBodyLimit::max(6 * 1024 * 1024))
         .layer(middleware::from_fn(local_only))
-        .with_state(app);
-
-    // Hosts such as Render say which port to listen on through PORT.
-    let addr = match std::env::var("PORT") {
-        Ok(p) if !p.trim().is_empty() => format!("0.0.0.0:{}", p.trim()),
-        _ => std::env::var("BIND").unwrap_or_else(|_| "0.0.0.0:8080".into()),
-    };
-    let listener = tokio::net::TcpListener::bind(&addr).await?;
-    println!("listening on http://{addr}");
-    axum::serve(listener, router).await?;
-    Ok(())
+        .with_state(app)
 }
 
 /// Sanjog has no login: it trusts whoever can reach it, so it only answers this computer.
