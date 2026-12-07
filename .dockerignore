@@ -1,6 +1,10 @@
-target/
-MD/
+# Keep secrets and local state out of the Docker build context.
 .env
+.env.*
+!.env.example
+client_secret*.json
+.dev-*.env
+MD/
+target/
 .git/
 .playwright-mcp/
-data/*.db*

@@ -175,13 +175,15 @@ pub(crate) fn states() -> &'static Mutex<HashMap<String, u64>> {
     S.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-/// Remember a new state for 10 minutes, dropping expired ones (and everything if flooded).
-pub(crate) fn put_state(map: &mut HashMap<String, u64>, state: &str, now: u64) {
+/// Remember a new state for 10 minutes, dropping expired ones. When full it refuses the new one
+/// rather than wiping everyone's pending sign-ins (security review, 2026-12-07). False = refused.
+pub(crate) fn put_state(map: &mut HashMap<String, u64>, state: &str, now: u64) -> bool {
     map.retain(|_, exp| *exp > now);
-    if map.len() >= 100 {
-        map.clear();
+    if map.len() >= 1000 {
+        return false;
     }
     map.insert(state.to_string(), now + STATE_TTL_SECS);
+    true
 }
 
 /// Exact match, unexpired, single use: the state is removed whether or not it is still valid.
@@ -214,7 +216,9 @@ async fn start() -> Response {
         Ok(s) => s,
         Err(_) => return settings_err("Could not start Google sign-in: no random source on this server."),
     };
-    put_state(&mut states().lock().unwrap(), &state, now_secs());
+    if !put_state(&mut states().lock().unwrap(), &state, now_secs()) {
+        return settings_err("Too many sign-ins are in progress. Try again in a few minutes.");
+    }
     Redirect::to(&auth_url(&client_id, &redirect_uri(), &state)).into_response()
 }
 

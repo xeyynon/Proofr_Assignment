@@ -28,8 +28,15 @@ tokio::task_local! {
 
 /// Most private spaces one server keeps. Each is a small in-memory SQLite database; past the cap a
 /// new visitor is asked to try again after the next restart rather than share someone's data.
-const MAX_SPACES: usize = 300;
+const MAX_SPACES: usize = 120;
 const COOKIE: &str = "sj_sid";
+/// Ties a Google sign-in to the browser that started it (login CSRF; security review 2026-12-07).
+const STATE_COOKIE: &str = "sj_oauth";
+const SESSION_SECS: u64 = 86_400;
+const MAX_SESSIONS: usize = 5_000;
+/// New demo accounts or Google sign-ins one client may start per window.
+const STARTS_PER_WINDOW: u32 = 10;
+const WINDOW_SECS: u64 = 600;
 const SIGNIN_SCOPES: &str = "openid email profile";
 
 /// The default database plus one private database per space.
@@ -47,8 +54,14 @@ impl Stores {
 
     /// The current request's database: its private space when it has one, else the default.
     pub fn lock(&self) -> LockResult<MutexGuard<'_, Store>> {
-        if let Ok(Some(space)) = USER.try_with(|key| self.space(key)) {
-            return space.lock();
+        if let Ok(key) = USER.try_with(|k| k.clone()) {
+            // A request in a space never falls back to the shared default database: if the space
+            // is missing (it should not be), make it, and only if that fails use an empty one.
+            if let Some(space) = self.space(&key).or_else(|| self.ensure(&key).then(|| self.space(&key)).flatten()) {
+                return space.lock();
+            }
+            static VOID: OnceLock<Mutex<Store>> = OnceLock::new();
+            return VOID.get_or_init(|| Mutex::new(Store::open(":memory:").expect("in-memory store"))).lock();
         }
         self.default.lock()
     }
@@ -76,21 +89,58 @@ impl Stores {
     }
 }
 
-/// session id -> space key
-fn sessions() -> &'static Mutex<HashMap<String, String>> {
-    static S: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+/// session id -> (space key, expiry in unix seconds). Expired sessions stop working on the server,
+/// not only in the browser.
+fn sessions() -> &'static Mutex<HashMap<String, (String, u64)>> {
+    static S: OnceLock<Mutex<HashMap<String, (String, u64)>>> = OnceLock::new();
     S.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-/// The space key for this request's session cookie, if it is a live session.
-pub fn session_user(headers: &HeaderMap) -> Option<String> {
-    let sid = headers
+fn cookie_value(headers: &HeaderMap, name: &str) -> Option<String> {
+    headers
         .get_all(header::COOKIE)
         .iter()
         .filter_map(|v| v.to_str().ok())
         .flat_map(|v| v.split(';'))
-        .find_map(|kv| kv.trim().strip_prefix(&format!("{COOKIE}=")).map(str::to_string))?;
-    sessions().lock().unwrap().get(&sid).cloned()
+        .find_map(|kv| kv.trim().strip_prefix(&format!("{name}=")).map(str::to_string))
+}
+
+/// The client's address as the host's proxy reports it (Render sits behind Cloudflare).
+fn client_ip(headers: &HeaderMap) -> String {
+    let h = |k: &str| headers.get(k).and_then(|v| v.to_str().ok()).map(|v| v.split(',').next().unwrap_or("").trim().to_string());
+    h("cf-connecting-ip").or_else(|| h("x-forwarded-for")).filter(|v| !v.is_empty()).unwrap_or_else(|| "local".into())
+}
+
+/// A small per-client limit on starting demo accounts and sign-ins, so one visitor cannot fill
+/// the server. True = allowed.
+fn allow_start(ip: &str) -> bool {
+    static L: OnceLock<Mutex<HashMap<String, (u64, u32)>>> = OnceLock::new();
+    let mut m = L.get_or_init(|| Mutex::new(HashMap::new())).lock().unwrap();
+    let now = now_secs();
+    if m.len() > 10_000 {
+        m.retain(|_, (start, _)| now < *start + WINDOW_SECS);
+    }
+    let e = m.entry(ip.to_string()).or_insert((now, 0));
+    if now >= e.0 + WINDOW_SECS {
+        *e = (now, 0);
+    }
+    e.1 += 1;
+    e.1 <= STARTS_PER_WINDOW
+}
+
+/// The space key for this request's session cookie, if it is a live session.
+pub fn session_user(headers: &HeaderMap) -> Option<String> {
+    let sid = cookie_value(headers, COOKIE)?;
+    let now = now_secs();
+    let mut map = sessions().lock().unwrap();
+    match map.get(&sid) {
+        Some((key, exp)) if *exp > now => Some(key.clone()),
+        Some(_) => {
+            map.remove(&sid);
+            None
+        }
+        None => None,
+    }
 }
 
 /// Paths a visitor can open before signing in.
@@ -177,14 +227,27 @@ fn to_signin(msg: &str) -> Response {
 /// Start a session for `key` and send the visitor to `to`, with the session cookie set.
 fn start_session(key: &str, to: &str) -> Response {
     let Ok(sid) = random_hex(16) else { return to_signin("Could not start a session on this server. Try again.") };
-    sessions().lock().unwrap().insert(sid.clone(), key.to_string());
+    {
+        let now = now_secs();
+        let mut map = sessions().lock().unwrap();
+        map.retain(|_, (_, exp)| *exp > now);
+        if map.len() >= MAX_SESSIONS {
+            return to_signin("This demo server has too many sessions right now. Try again later, or run Sanjog on your computer.");
+        }
+        map.insert(sid.clone(), (key.to_string(), now + SESSION_SECS));
+    }
     let secure = if public_demo() { "; Secure" } else { "" };
-    let cookie = format!("{COOKIE}={sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400{secure}");
-    ([(header::SET_COOKIE, cookie)], Redirect::to(to)).into_response()
+    let cookie = format!("{COOKIE}={sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age={SESSION_SECS}{secure}");
+    // The sign-in state cookie has done its job; clear it.
+    let clear = format!("{STATE_COOKIE}=; Path=/auth/google; HttpOnly; SameSite=Lax; Max-Age=0{secure}");
+    ([(header::SET_COOKIE, cookie), (header::SET_COOKIE, clear)], Redirect::to(to)).into_response()
 }
 
 /// "Continue with a demo account": a fresh private space preloaded with the synthetic sample.
-async fn demo(State(app): State<Shared>) -> Response {
+async fn demo(State(app): State<Shared>, headers: HeaderMap) -> Response {
+    if !allow_start(&client_ip(&headers)) {
+        return to_signin("Too many demo accounts from this connection. Try again in a few minutes.");
+    }
     let Ok(id) = random_hex(8) else { return to_signin("Could not start a demo account. Try again.") };
     let key = format!("d:{id}");
     if !app.store.ensure(&key) {
@@ -194,10 +257,15 @@ async fn demo(State(app): State<Shared>) -> Response {
     start_session(&key, "/people")
 }
 
-async fn google_start() -> Response {
+async fn google_start(headers: HeaderMap) -> Response {
     let Some((client_id, _)) = google_client() else { return to_signin("Google sign-in is not set up on this server.") };
+    if !allow_start(&client_ip(&headers)) {
+        return to_signin("Too many sign-in attempts from this connection. Try again in a few minutes.");
+    }
     let Ok(state) = random_hex(16) else { return to_signin("Could not start Google sign-in. Try again.") };
-    put_state(&mut states().lock().unwrap(), &state, now_secs());
+    if !put_state(&mut states().lock().unwrap(), &state, now_secs()) {
+        return to_signin("Too many sign-ins are in progress. Try again in a few minutes.");
+    }
     let url = format!(
         "{}?client_id={}&redirect_uri={}&response_type=code&scope={}&prompt=select_account&state={}",
         google::AUTH_URL,
@@ -206,7 +274,9 @@ async fn google_start() -> Response {
         urlencode(SIGNIN_SCOPES),
         urlencode(&state)
     );
-    Redirect::to(&url).into_response()
+    let secure = if public_demo() { "; Secure" } else { "" };
+    let cookie = format!("{STATE_COOKIE}={state}; Path=/auth/google; HttpOnly; SameSite=Lax; Max-Age=600{secure}");
+    ([(header::SET_COOKIE, cookie)], Redirect::to(&url)).into_response()
 }
 
 #[derive(Deserialize)]
@@ -219,8 +289,11 @@ struct CallbackQuery {
     error: String,
 }
 
-async fn google_callback(State(app): State<Shared>, Query(q): Query<CallbackQuery>) -> Response {
-    let fresh = take_state(&mut states().lock().unwrap(), &q.state, now_secs());
+async fn google_callback(State(app): State<Shared>, headers: HeaderMap, Query(q): Query<CallbackQuery>) -> Response {
+    // The state must also match the cookie set in this browser by google_start, so a callback link
+    // made by someone else cannot sign this browser into their space (login CSRF).
+    let same_browser = cookie_value(&headers, STATE_COOKIE).is_some_and(|c| !c.is_empty() && c == q.state);
+    let fresh = take_state(&mut states().lock().unwrap(), &q.state, now_secs()) && same_browser;
     if !q.error.is_empty() {
         return to_signin("Google sign-in was cancelled. You can use the demo account instead.");
     }
@@ -251,7 +324,7 @@ async fn google_callback(State(app): State<Shared>, Query(q): Query<CallbackQuer
             .map_err(|e| anyhow::anyhow!("could not reach Google ({})", e.without_url()))?;
         let info = read_json(res).await?;
         let email = info["email"].as_str().unwrap_or("").trim().to_lowercase();
-        if email.is_empty() || info["email_verified"].as_bool() == Some(false) {
+        if email.is_empty() || info["email_verified"].as_bool() != Some(true) {
             anyhow::bail!("Google did not share a verified email");
         }
         Ok::<String, anyhow::Error>(email)
@@ -270,13 +343,7 @@ async fn google_callback(State(app): State<Shared>, Query(q): Query<CallbackQuer
 }
 
 async fn logout(headers: HeaderMap) -> Response {
-    if let Some(sid) = headers
-        .get_all(header::COOKIE)
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .flat_map(|v| v.split(';'))
-        .find_map(|kv| kv.trim().strip_prefix(&format!("{COOKIE}=")).map(str::to_string))
-    {
+    if let Some(sid) = cookie_value(&headers, COOKIE) {
         sessions().lock().unwrap().remove(&sid);
     }
     let cookie = format!("{COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
@@ -295,6 +362,16 @@ mod tests {
         assert!(USER.scope("d:a".to_string(), async { stores.lock().unwrap().is_sample() }).await);
         assert!(!USER.scope("d:b".to_string(), async { stores.lock().unwrap().is_sample() }).await);
         assert!(!stores.lock().unwrap().is_sample(), "the default database is untouched");
+    }
+
+    #[test]
+    fn starts_are_limited_per_client() {
+        let ip = "203.0.113.9";
+        for _ in 0..STARTS_PER_WINDOW {
+            assert!(allow_start(ip));
+        }
+        assert!(!allow_start(ip));
+        assert!(allow_start("203.0.113.10"), "another client is not affected");
     }
 
     #[test]

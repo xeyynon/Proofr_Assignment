@@ -307,8 +307,10 @@ pub async fn upload_cv(State(app): State<Shared>, mut mp: Multipart) -> Response
         let file_name = original_name.to_lowercase();
         let Ok(bytes) = field.bytes().await else { continue };
         if name == "cv" && !bytes.is_empty() {
-            if bytes.len() > 5 * 1024 * 1024 {
-                return Redirect::to("/background?err=1&msg=That+file+is+over+5+MB.").into_response();
+            // A shared hosted demo keeps every space in memory, so it takes smaller files.
+            let cap = if public_demo() { 1024 * 1024 } else { 5 * 1024 * 1024 };
+            if bytes.len() > cap {
+                return Redirect::to(if public_demo() { "/background?err=1&msg=That+file+is+over+1+MB%2C+the+limit+on+this+hosted+demo." } else { "/background?err=1&msg=That+file+is+over+5+MB." }).into_response();
             }
             if file_name.ends_with(".pdf") || bytes.starts_with(b"%PDF") {
                 let b = bytes.to_vec();

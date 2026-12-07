@@ -129,6 +129,12 @@ async fn local_only(req: Request, next: Next) -> Response {
         // hidden behind a stale cached stylesheet.
         res.headers_mut().insert(header::CACHE_CONTROL, header::HeaderValue::from_static("no-cache"));
     }
+    // Basic hardening on every response (security review, 2026-12-07): no framing (clickjacking),
+    // no MIME sniffing, and no full URLs leaked to other sites in the Referer.
+    let h = res.headers_mut();
+    h.insert(header::X_FRAME_OPTIONS, header::HeaderValue::from_static("DENY"));
+    h.insert(header::X_CONTENT_TYPE_OPTIONS, header::HeaderValue::from_static("nosniff"));
+    h.insert(header::REFERRER_POLICY, header::HeaderValue::from_static("strict-origin-when-cross-origin"));
     res
 }
 
