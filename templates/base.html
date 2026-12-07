@@ -18,6 +18,8 @@
 <script src="/static/track.js" defer></script>
 <script src="/static/onboarding.js" defer></script>
 <script src="/static/palette.js" defer></script>
+<script src="/static/keys.js" defer></script>
+<script src="/static/review.js" defer></script>
 </head>
 <body>
 <div class="shell">
@@ -51,6 +53,7 @@
       <li><a class="menu-row{% if nav.active == "settings" %} is-current{% endif %}" href="/settings"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/></svg>Settings</a></li>
       <li><a class="menu-row{% if nav.active == "plan" %} is-current{% endif %}" href="/plan"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5.5h11v7h-11z M2.5 8h11 M5 3.5h6"/></svg>Plans and passes</a></li>
       <li><button class="menu-row" type="button" data-tour-start><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M6.2 6.2a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.4 M8 11.6v.1"/></svg>Take the tour</button></li>
+      <li><button class="menu-row" type="button" data-keys-open><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8.5" rx="1.5"/><path d="M4 6.8h.1M6.6 6.8h.1M9.3 6.8h.1M12 6.8h.1M5 9.7h6"/></svg>Keyboard shortcuts</button></li>
     </ul>
     <div class="menu-status">
       {% if nav.demo_mode %}<p class="demo" title="Enforced on the server: every email goes to your own address">Demo mode: emails go only to you</p>{% endif %}
@@ -107,7 +110,8 @@
       <p class="foot-head" id="foot-help">Help</p>
       <ul role="list">
         <li><button class="linklike" type="button" data-tour-start>Take the tour</button></li>
-        <li><button class="linklike" type="button" data-palette-open>Command palette <kbd>Ctrl</kbd> <kbd>K</kbd></button></li>
+        <li><button class="linklike" type="button" data-palette-open>Command palette <kbd data-mod>Ctrl</kbd> <kbd>K</kbd></button></li>
+        <li><button class="linklike" type="button" data-keys-open>Keyboard shortcuts <kbd>?</kbd></button></li>
         <li><a href="https://github.com/xeyynon/Proofr_Assignment" target="_blank" rel="noopener">Source code on GitHub</a></li>
       </ul>
     </nav>
@@ -115,5 +119,29 @@
 </footer>{% endblock %}
 </div>
 </div>
+<dialog class="keys-dialog" id="keys-dialog" aria-labelledby="keys-h">
+  <div class="keys-head">
+    <h2 id="keys-h">Keyboard shortcuts</h2>
+    <button class="btn small quiet" type="button" data-keys-close>Close</button>
+  </div>
+  <p class="caption-1 keys-note">Single keys work when you are not typing in a field. On a Mac, use Cmd where this says Ctrl.</p>
+  <h3>Anywhere</h3>
+  <dl class="keys-list">
+    <div><dt><kbd data-mod>Ctrl</kbd> <kbd>K</kbd></dt><dd>Command palette: go to a step or find a founder</dd></div>
+    <div><dt><kbd>?</kbd></dt><dd>This list of shortcuts</dd></div>
+    <div><dt><kbd>Esc</kbd></dt><dd>Close the topmost thing: this list, the palette, the menu, then an open profile</dd></div>
+  </dl>
+  <h3>People</h3>
+  <dl class="keys-list">
+    <div><dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Next or previous founder</dd></div>
+    <div><dt><kbd>Enter</kbd> or <kbd>o</kbd></dt><dd>Open the founder's profile</dd></div>
+    <div><dt><kbd>x</kbd></dt><dd>Tick or untick the founder for drafting</dd></div>
+  </dl>
+  <h3>Review and send</h3>
+  <dl class="keys-list">
+    <div><dt><kbd data-mod>Ctrl</kbd> <kbd>Enter</kbd></dt><dd>Save and check, while in the subject or the email</dd></div>
+    <div><dt><kbd data-mod>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Enter</kbd></dt><dd>Press the send button (the test email to you)</dd></div>
+  </dl>
+</dialog>
 </body>
 </html>

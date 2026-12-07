@@ -13,8 +13,9 @@
     <span class="why-now"><span class="why-now-k">Why now</span> {{ sig.label }}: {{ sig.text }}</span>
     {% endif %}{% endif %}
   </button>
-  <span class="score-cell" title="Company fit {{ m.a_pct() }}, founder fit {{ m.b_pct() }}">
+  <span class="score-cell">
     <span class="score">{{ m.score_pct() }}</span>
     <span class="meta">of 100</span>
+    <span class="score-parts"><span><span class="sr-only">, </span>Company<span class="sr-only"> fit</span> <span class="num">{{ m.a_pct() }}</span></span><span><span class="sr-only">, </span>Founder<span class="sr-only"> fit</span> <span class="num">{{ m.b_pct() }}</span></span></span>
   </span>
 </li>

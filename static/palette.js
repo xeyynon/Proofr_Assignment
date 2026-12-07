@@ -16,7 +16,9 @@
     { label: "Theme: Auto", meta: "Follow the system", theme: "auto" },
     { label: "Theme: Light", meta: "Theme", theme: "light" },
     { label: "Theme: Dark", meta: "Theme", theme: "dark" },
-    { label: "Try the sample profile", meta: "Not loaded if you have your own work", post: "/background/sample" }
+    { label: "Try the sample profile", meta: "Not loaded if you have your own work", post: "/background/sample" },
+    // keys: the shortcut shown on the row (static/keys.js handles it). Rows without one show none.
+    { label: "Keyboard shortcuts", meta: "Help", keys: ["?"], sheet: true }
   ];
 
   var dlg, input, list, status, opener = null;
@@ -125,7 +127,7 @@
     var acts = ACTIONS.filter(function (a) { return !n || norm(a.label).indexOf(n) !== -1 || norm(a.meta).indexOf(n) !== -1; })
       .map(function (a) {
         var meta = a.theme && a.theme === currentTheme() ? "Current theme" : a.meta;
-        return { label: a.label, meta: meta, theme: a.theme, post: a.post };
+        return { label: a.label, meta: meta, theme: a.theme, post: a.post, keys: a.keys, sheet: a.sheet };
       });
     if (acts.length) groups.push({ name: "Actions", items: acts });
 
@@ -158,6 +160,18 @@
           m.className = "pal-meta";
           m.textContent = it.meta;
           o.appendChild(m);
+        }
+        if (it.keys) {
+          var kk = document.createElement("span");
+          kk.className = "pal-kbd";
+          kk.appendChild(document.createElement("span")).className = "sr-only";
+          kk.firstChild.textContent = ", shortcut ";
+          it.keys.forEach(function (key) {
+            var k = document.createElement("kbd");
+            k.textContent = key;
+            kk.appendChild(k);
+          });
+          o.appendChild(kk);
         }
         box.appendChild(o);
       });
@@ -198,6 +212,13 @@
   function choose(it) {
     if (!it) return;
     if (it.theme) { close(); setTheme(it.theme); return; }
+    if (it.sheet && window.foKeys) {
+      var back = opener;
+      opener = null;
+      dlg.close();
+      window.foKeys.open(back);
+      return;
+    }
     if (it.post) {
       var f = document.createElement("form");
       f.method = "post";
