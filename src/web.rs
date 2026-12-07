@@ -1381,8 +1381,16 @@ pub async fn track_csv(State(app): State<Shared>) -> Response {
 }
 
 // Helpers used from templates.
+/// "plain" = a sentence with no name or number to check (greeting, sign-off): no mark, so the
+/// ticks mean something (audit F24).
 pub fn claim_class(c: &Claim) -> &'static str {
-    if c.supported { "claim ok" } else { "claim flagged" }
+    if !c.supported {
+        "claim flagged"
+    } else if c.basis.is_empty() {
+        "claim plain"
+    } else {
+        "claim ok"
+    }
 }
 
 pub fn host(url: &str) -> String {
