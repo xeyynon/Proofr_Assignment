@@ -36,9 +36,14 @@ html[data-nav="rail"] .shell { grid-template-columns: var(--side-w-rail) minmax(
 }
 .side-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: 0 var(--s3) 0 var(--s2); min-height: 40px; }
 .brand { font-size: 1.05rem; font-weight: 800; letter-spacing: -0.02em; color: var(--text-primary); text-decoration: none; white-space: nowrap; }
-.brand { display: grid; line-height: 1.15; }
+.brand { display: flex; align-items: center; gap: var(--s2); line-height: 1.15; }
+.brand-text { display: grid; }
 .brand-sub { font-size: 0.72rem; font-weight: 500; letter-spacing: 0; color: var(--text-secondary); white-space: normal; }
-.brand-short { display: none; }
+/* Logo: the syllable सं from संजोग, its dot the lucky point (concept 3, owner's pick 2026-12-07) */
+.logo { width: 32px; height: 32px; flex-shrink: 0; }
+.logo-tile { fill: var(--text-primary); }
+.logo-ink { stroke: var(--surface-card); }
+.logo-dot { fill: var(--action-primary); stroke: none; }
 .side-toggle {
   display: inline-grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0;
   border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--surface-card);
@@ -72,7 +77,7 @@ html[data-nav="rail"] .shell { grid-template-columns: var(--side-w-rail) minmax(
 html[data-nav="rail"] .sidebar { padding-left: var(--s2); gap: var(--s4); }
 html[data-nav="rail"] .side-top { flex-direction: column; padding: 0 var(--s2) 0 0; }
 html[data-nav="rail"] .brand-full, html[data-nav="rail"] .step-label, html[data-nav="rail"] .status { display: none; }
-html[data-nav="rail"] .brand-short { display: inline; }
+
 html[data-nav="rail"] .steps a { justify-content: center; padding: 0; }
 html[data-nav="rail"] .side-toggle .icon { transform: rotate(180deg); }
 
@@ -298,7 +303,6 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
   html[data-nav="rail"] .brand-full { display: inline; }
   html[data-nav="rail"] .step-label { display: inline; }
   html[data-nav="rail"] .status { display: flex; }
-  html[data-nav="rail"] .brand-short { display: none; }
   .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; order: 3; }
   .steps a, html[data-nav="rail"] .steps a { flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; padding: var(--s1) 2px; border-radius: var(--radius) var(--radius) 0 0; white-space: normal; text-align: center; line-height: 1.2; font-size: 0.8rem; }
   .status { order: 2; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); align-items: center; }

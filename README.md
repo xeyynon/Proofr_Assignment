@@ -1,3 +1,5 @@
+<img src="static/favicon.svg" width="56" alt="Sanjog logo: the syllable सं">
+
 # Sanjog
 
 *Sanjog (संजोग): a fortunate coincidence.* Shared things that feel like a rare coincidence are what make a cold email land, and that is what this tool ranks on.
