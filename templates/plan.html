@@ -2,34 +2,76 @@
 {% block title %}Plans | Sanjog{% endblock %}
 {% block main %}
 <div class="page-head">
-  <h1>Plans</h1>
-  <p class="lede">Free gets you started on a short list. Pro is for running a real search: unlimited drafts, model rewrites, follow-ups and call prep.</p>
+  <h1>Pay only while you are searching</h1>
+  <p class="lede">A job search lasts weeks, not years. Start free; when you are ready for a real push, buy a pass for the week or month you need. Passes never renew by themselves.</p>
 </div>
 {% if !note.is_empty() %}<p class="notice" role="status">{{ note }}</p>{% endif %}
+
 <div class="plans">
   <section class="panel plan{% if !nav.pro %} is-current{% endif %}">
     <h2>Free</h2>
-    <p class="meta">{% if !nav.pro %}Your plan. {{ nav.drafts_used }} of {{ nav.drafts_limit }} drafts used this month.{% else %}Start here.{% endif %}</p>
+    <p class="price"><span class="amount">&#8377;0</span> <span class="per">forever</span></p>
+    <p class="meta">{% if !nav.pro %}Your plan: {{ nav.drafts_used }} of {{ nav.drafts_limit }} drafts used this month.{% else %}What you keep after a pass ends.{% endif %}</p>
     <ul class="plan-list">
       <li>Ranked founders with reasons and sources</li>
       <li>"Why now" signals on every card</li>
-      <li>{{ nav.drafts_limit }} fact-checked drafts a month, from the template</li>
+      <li>{{ nav.drafts_limit }} fact-checked drafts a month</li>
       <li>Test send to yourself, tracking, CSV export</li>
     </ul>
-    {% if nav.pro %}<form action="/plan" method="post"><input type="hidden" name="plan" value="free"><button class="btn" type="submit">Switch to Free</button></form>{% endif %}
   </section>
-  <section class="panel plan{% if nav.pro %} is-current{% endif %}">
-    <h2>Pro</h2>
-    <p class="meta">{% if nav.pro %}Your plan. {{ nav.drafts_used }} drafts this month.{% else %}For an active job search.{% endif %}</p>
+
+  {% for p in passes %}
+  <section class="panel plan{% if nav.pro && nav.pass_name == p.name %} is-current{% endif %}">
+    <h2>{{ p.name }}</h2>
+    <p class="price">
+      {% if student %}<span class="amount">&#8377;{{ p.student_price }}</span> <s class="was">&#8377;{{ p.price }}</s>
+      {% else %}<span class="amount">&#8377;{{ p.price }}</span>{% endif %}
+      <span class="per">for {{ p.days }} days, GST included</span>
+    </p>
+    <p class="meta">{% if nav.pro && nav.pass_name == p.name %}Active until {{ nav.pass_until }}.{% else if p.days == 7 %}For one focused week of outreach.{% else %}For a full month of searching.{% endif %}</p>
     <ul class="plan-list">
-      <li>Everything in Free</li>
-      <li>No monthly draft cap</li>
-      <li>Rewrite any draft with the local model, still fact-checked</li>
+      <li>No draft cap while it runs</li>
+      <li>Rewrite drafts with the local model, still fact-checked</li>
       <li>Follow-up drafts, due 7 days after you send</li>
-      <li>Call prep sheet for every founder, printable</li>
+      <li>A call prep sheet for every founder</li>
+      <li>Never renews by itself</li>
     </ul>
-    {% if !nav.pro %}<form action="/plan" method="post"><input type="hidden" name="plan" value="pro"><button class="btn primary" type="submit">Switch to Pro</button></form>{% endif %}
+    {% if nav.pro && nav.pass_name == p.name %}
+    <form action="/plan/end" method="post"><button class="btn" type="submit">End this pass now</button></form>
+    {% else %}
+    <form action="/plan/buy" method="post">
+      <input type="hidden" name="pass" value="{{ p.kind }}">
+      <button class="btn{% if p.days == 7 %} primary{% endif %}" type="submit">Pay &#8377;{% if student %}{{ p.student_price }}{% else %}{{ p.price }}{% endif %} via UPI</button>
+    </form>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+
+<div class="plan-extras">
+  <section class="panel">
+    <h2>Student price</h2>
+    {% if student %}
+    <p>Your email <code>{{ email }}</code> is a college address, so passes are half price.</p>
+    {% else %}
+    <p>Students pay half: &#8377;39 a week or &#8377;99 a month. Add your college email (ending in .ac.in, .edu or .edu.in) on <a href="/background">Background</a> and the price changes here.</p>
+    {% endif %}
+    <p class="caption-1">In this demo the email ending is the only check; a real launch would send a one-time code to that address.</p>
+  </section>
+  <section class="panel">
+    <h2>Invite a friend, both get 5 drafts</h2>
+    <p>Your code: <code class="invite">{{ invite_code }}</code></p>
+    {% if redeemed.is_empty() %}
+    <form class="redeem" action="/plan/redeem" method="post">
+      <label class="field">Have a friend's code?
+        <input name="code" placeholder="SANJOG-XXXXX" autocapitalize="characters" autocomplete="off" spellcheck="false" required>
+      </label>
+      <button class="btn" type="submit">Add 5 free drafts</button>
+    </form>
+    {% else %}
+    <p class="secondary">You used {{ redeemed }} and got {{ bonus }} extra free drafts.</p>
+    {% endif %}
   </section>
 </div>
-<p class="caption-1">This is a demo: no payment is taken and switching is instant. Pricing has not been set.</p>
+<p class="caption-1">Demo: payments are not connected. "Pay via UPI" starts the pass on this machine and no money moves. Prices are final amounts, GST included.</p>
 {% endblock %}

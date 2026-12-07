@@ -273,11 +273,23 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 .fu-form { margin-top: var(--s2); }
 
 /* Plans */
-.plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); max-width: 900px; margin-bottom: var(--s4); }
+.plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s4); margin-bottom: var(--s4); align-items: stretch; }
+.plan { display: flex; flex-direction: column; }
+.plan .plan-list { flex: 1; }
+.price { margin: 0 0 var(--s1); display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s2); }
+.price .amount { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.price .was { color: var(--text-secondary); }
+.price .per { color: var(--text-secondary); font-size: 0.9rem; }
+.plan-extras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); margin-bottom: var(--s4); }
+.plan-extras .panel { margin: 0; }
+.invite { font-size: 1.05rem; font-weight: 700; letter-spacing: 0.04em; }
+.redeem { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: end; }
+.redeem .field { margin: 0; flex: 1; min-width: 12rem; }
+@media (max-width: 1100px) { .plans { grid-template-columns: 1fr; } }
+@media (max-width: 860px) { .plan-extras { grid-template-columns: 1fr; } }
 .plan.is-current { outline: 2px solid var(--select-ring); outline-offset: -2px; }
 .plan-list { padding-left: var(--s5); margin: 0 0 var(--s5); }
 .plan-list li { margin-bottom: var(--s2); }
-@media (max-width: 760px) { .plans { grid-template-columns: 1fr; } }
 
 /* Call prep sheet */
 .prep-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); align-items: start; }

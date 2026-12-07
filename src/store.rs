@@ -140,8 +140,78 @@ impl Store {
                month TEXT PRIMARY KEY, drafts INTEGER NOT NULL DEFAULT 0);",
         )?;
         // Added after first release; ignore the error when the column already exists.
-        let _ = conn.execute("ALTER TABLE account ADD COLUMN sample INTEGER NOT NULL DEFAULT 0", []);
+        for col in [
+            "sample INTEGER NOT NULL DEFAULT 0",
+            "pass_kind TEXT NOT NULL DEFAULT ''",
+            "pass_until TEXT NOT NULL DEFAULT ''",
+            "bonus_drafts INTEGER NOT NULL DEFAULT 0",
+            "invite_code TEXT NOT NULL DEFAULT ''",
+            "redeemed_code TEXT NOT NULL DEFAULT ''",
+        ] {
+            let _ = conn.execute(&format!("ALTER TABLE account ADD COLUMN {col}"), []);
+        }
         Ok(Store { conn })
+    }
+
+    /// The active pass ("week" or "month") and its last day, if one is running today.
+    pub fn active_pass(&self) -> Option<(String, String)> {
+        let (kind, until): (String, String) = self
+            .conn
+            .query_row("SELECT pass_kind, pass_until FROM account WHERE id=1", [], |r| Ok((r.get(0)?, r.get(1)?)))
+            .ok()?;
+        if !kind.is_empty() && until.as_str() >= today().as_str() { Some((kind, until)) } else { None }
+    }
+
+    /// Start a pass that covers today plus `days - 1` more days. Never renews by itself.
+    pub fn start_pass(&self, kind: &str, days: i64) -> anyhow::Result<String> {
+        let until = date_in_days(days - 1);
+        self.conn.execute("UPDATE account SET pass_kind=?1, pass_until=?2 WHERE id=1", params![kind, until])?;
+        Ok(until)
+    }
+
+    pub fn end_pass(&self) -> anyhow::Result<()> {
+        self.conn.execute("UPDATE account SET pass_kind='', pass_until='' WHERE id=1", [])?;
+        Ok(())
+    }
+
+    pub fn bonus_drafts(&self) -> i64 {
+        self.conn.query_row("SELECT bonus_drafts FROM account WHERE id=1", [], |r| r.get(0)).unwrap_or(0)
+    }
+
+    /// This user's own invite code, created on first use.
+    pub fn invite_code(&self) -> String {
+        let code: String = self.conn.query_row("SELECT invite_code FROM account WHERE id=1", [], |r| r.get(0)).unwrap_or_default();
+        if !code.is_empty() {
+            return code;
+        }
+        let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(7);
+        let alphabet = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        let mut x = n as u64 ^ 0x9E37_79B9_7F4A_7C15;
+        let mut code = String::from("SANJOG-");
+        for _ in 0..5 {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            code.push(alphabet[(x % alphabet.len() as u64) as usize] as char);
+        }
+        let _ = self.conn.execute("UPDATE account SET invite_code=?1 WHERE id=1", params![code]);
+        code
+    }
+
+    pub fn redeemed_code(&self) -> String {
+        self.conn.query_row("SELECT redeemed_code FROM account WHERE id=1", [], |r| r.get(0)).unwrap_or_default()
+    }
+
+    /// Redeem a friend's code once: +`bonus` drafts. Returns false if already used or it is your own code.
+    pub fn redeem(&self, code: &str, bonus: i64) -> anyhow::Result<bool> {
+        if !self.redeemed_code().is_empty() || code == self.invite_code() {
+            return Ok(false);
+        }
+        self.conn.execute(
+            "UPDATE account SET redeemed_code=?1, bonus_drafts=bonus_drafts+?2 WHERE id=1",
+            params![code, bonus],
+        )?;
+        Ok(true)
     }
 
     /// True while the labelled synthetic sample profile is loaded.

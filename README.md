@@ -39,7 +39,7 @@ The app works at once in **template mode** (no model). The `model-pull` service 
 - **Why now:** each founder shows a sourced reason to write today (hiring, a recent round, an open-roles page), and drafts use it. You can filter to only those founders.
 - **Follow-ups:** marking an email Sent sets a follow-up 7 days later. Due ones rise to the top of Track, and "Draft follow-up" writes a short fact-checked nudge.
 - **Call prep sheet:** a printable page per founder with what you share, why now, their background, your one-line pitch, questions built from their facts, and sources.
-- **Plans:** Free gives 10 template drafts a month. Pro removes the cap and adds model rewrites, follow-ups and call prep. In this demo the plan is a local switch, and no payment is taken.
+- **Priced for India:** Free gives 10 drafts a month, forever. A Week pass (₹79) or Month pass (₹199) unlocks everything and never renews by itself. Students pay half (₹39 / ₹99), invites earn both people 5 drafts, and prices include GST. Checkout is UPI-first; in this demo no payment is connected, and the pass starts locally.
 
 ## The database
 

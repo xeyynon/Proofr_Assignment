@@ -49,6 +49,9 @@ pub struct Nav {
     pub companies: usize,
     pub collected: String,
     pub pro: bool,
+    /// "Week pass" or "Month pass" while one runs, with its last day.
+    pub pass_name: String,
+    pub pass_until: String,
     pub drafts_used: i64,
     pub drafts_limit: i64,
     pub drafts_pct: i64,
@@ -57,7 +60,10 @@ pub struct Nav {
 
 async fn nav(app: &App, active: &'static str) -> Nav {
     let ok = app.llm.available().await;
-    let used = app.store.lock().unwrap().drafts_this_month();
+    let (used, pass, limit) = {
+        let s = app.store.lock().unwrap();
+        (s.drafts_this_month(), s.active_pass(), FREE_DRAFTS + s.bonus_drafts())
+    };
     Nav {
         active,
         model: if ok { app.llm.model.clone() } else { "no model, template mode".into() },
@@ -66,23 +72,54 @@ async fn nav(app: &App, active: &'static str) -> Nav {
         founders: app.pool.founders.len(),
         companies: app.pool.companies.len(),
         collected: app.pool.collected(),
-        pro: is_pro(app),
+        pro: pass.is_some(),
+        pass_name: pass.as_ref().map(|(k, _)| pass_label(k).to_string()).unwrap_or_default(),
+        pass_until: pass.map(|(_, u)| u).unwrap_or_default(),
         drafts_used: used,
-        drafts_limit: FREE_DRAFTS,
-        drafts_pct: (used * 100 / FREE_DRAFTS).min(100),
+        drafts_limit: limit,
+        drafts_pct: (used * 100 / limit.max(1)).min(100),
         sample: app.store.lock().unwrap().is_sample(),
     }
 }
 
-/// Free plan: this many drafts a month, template only. Pro adds model rewrites, follow-ups
-/// and call prep. No payment is taken in this demo; the plan is a local setting.
+/// Pricing for a price-sensitive market (owner's pick, 2026-12-07; see MD/decisions.md DEC-009):
+/// Free = 10 template drafts a month, forever. Passes unlock everything for a fixed time and never
+/// renew by themselves. Prices are final, GST included. Students pay half with a college email.
+/// No payment is taken in this demo: "Pay via UPI" starts the pass locally and says so.
 pub const FREE_DRAFTS: i64 = 10;
+pub const INVITE_BONUS: i64 = 5;
+pub struct Pass {
+    pub kind: &'static str,
+    pub name: &'static str,
+    pub days: i64,
+    pub price: i64,
+    pub student_price: i64,
+}
+pub const PASSES: &[Pass] = &[
+    Pass { kind: "week", name: "Week pass", days: 7, price: 79, student_price: 39 },
+    Pass { kind: "month", name: "Month pass", days: 30, price: 199, student_price: 99 },
+];
 
-pub fn is_pro(app: &App) -> bool {
-    app.store.lock().unwrap().plan() == "pro"
+fn pass_label(kind: &str) -> &'static str {
+    PASSES.iter().find(|p| p.kind == kind).map(|p| p.name).unwrap_or("Pass")
 }
 
-const PRO_ONLY: &str = "This is a Pro feature. <a href=\"/plan\">See plans</a> (switching is free in this demo).";
+/// Free limit this month, including drafts earned by redeeming a friend's code.
+fn draft_limit(app: &App) -> i64 {
+    FREE_DRAFTS + app.store.lock().unwrap().bonus_drafts()
+}
+
+pub fn is_pro(app: &App) -> bool {
+    app.store.lock().unwrap().active_pass().is_some()
+}
+
+/// True when the user's email looks like a college address. The only check in this demo.
+pub fn is_student_email(email: &str) -> bool {
+    let e = email.trim().to_lowercase();
+    e.contains('@') && (e.ends_with(".ac.in") || e.ends_with(".edu") || e.ends_with(".edu.in"))
+}
+
+const PRO_ONLY: &str = "This needs a pass (from \u{20b9}39 for students). <a href=\"/plan\">See plans</a>";
 
 /// A sourced reason to write now: hiring, a funding round, or an open-roles page.
 pub struct Signal {
@@ -702,7 +739,7 @@ pub async fn review(State(app): State<Shared>, Query(q): Query<ReviewQuery>) -> 
     let pick = if q.f.is_empty() { drafts.first().cloned() } else { drafts.iter().find(|d| d.founder_id == q.f).cloned() };
     let current = pick.map(|d| draft_view(&app, d));
     let limit_note = if q.limit == "1" {
-        format!("You reached the {FREE_DRAFTS} free drafts for this month, so some selected founders were not drafted. <a href=\"/plan\">See plans</a>")
+        format!("You reached your {} free drafts for this month, so some selected founders were not drafted. A week pass is \u{20b9}79 (\u{20b9}39 for students). <a href=\"/plan\">See plans</a>", draft_limit(&app))
     } else {
         String::new()
     };
@@ -726,14 +763,14 @@ impl NoDraft {
     fn message(&self) -> String {
         match self {
             NoDraft::Unknown => "No such founder.".into(),
-            NoDraft::Limit => format!("You have used all {FREE_DRAFTS} free drafts this month. Pro has no monthly cap. <a href=\"/plan\">See plans</a>"),
+            NoDraft::Limit => "You have used this month's free drafts. A pass has no cap: \u{20b9}79 a week, \u{20b9}39 for students. <a href=\"/plan\">See plans</a>".to_string(),
             NoDraft::ProOnly => PRO_ONLY.into(),
         }
     }
 }
 
 fn check_quota(app: &App) -> Result<(), NoDraft> {
-    if !is_pro(app) && app.store.lock().unwrap().drafts_this_month() >= FREE_DRAFTS {
+    if !is_pro(app) && app.store.lock().unwrap().drafts_this_month() >= draft_limit(app) {
         return Err(NoDraft::Limit);
     }
     Ok(())
@@ -1022,6 +1059,12 @@ pub async fn prep(State(app): State<Shared>, Path(id): Path<String>) -> Response
 struct PlanPage {
     nav: Nav,
     note: String,
+    passes: &'static [Pass],
+    student: bool,
+    email: String,
+    invite_code: String,
+    redeemed: String,
+    bonus: i64,
 }
 
 #[derive(Deserialize, Default)]
@@ -1030,28 +1073,69 @@ pub struct PlanQuery {
     need: String,
     #[serde(default)]
     limit: String,
+    #[serde(default)]
+    msg: String,
 }
 
 pub async fn plan(State(app): State<Shared>, Query(q): Query<PlanQuery>) -> Response {
     let nav = nav(&app, "plan").await;
+    let limit = draft_limit(&app);
     let note = match (q.need.as_str(), q.limit.as_str()) {
-        ("follow-up", _) => "Follow-up drafts are part of Pro.".to_string(),
-        ("prep", _) => "Call prep sheets are part of Pro.".to_string(),
-        (_, "1") => format!("You have used the {FREE_DRAFTS} free drafts for this month."),
-        _ => String::new(),
+        ("follow-up", _) => "Follow-up drafts come with a pass.".to_string(),
+        ("prep", _) => "Call prep sheets come with a pass.".to_string(),
+        (_, "1") => format!("You have used the {limit} free drafts for this month."),
+        _ => q.msg.clone(),
     };
-    page(PlanPage { nav, note })
+    let (email, invite_code, redeemed, bonus) = {
+        let s = app.store.lock().unwrap();
+        (s.profile().email, s.invite_code(), s.redeemed_code(), s.bonus_drafts())
+    };
+    page(PlanPage { nav, note, passes: PASSES, student: is_student_email(&email), email, invite_code, redeemed, bonus })
 }
 
 #[derive(Deserialize)]
-pub struct PlanForm {
-    plan: String,
+pub struct BuyForm {
+    pass: String,
 }
 
-pub async fn set_plan(State(app): State<Shared>, Form(f): Form<PlanForm>) -> Response {
-    let plan = if f.plan == "pro" { "pro" } else { "free" };
-    let _ = app.store.lock().unwrap().set_plan(plan);
-    Redirect::to("/plan").into_response()
+/// Demo checkout: no money moves. Starts the pass locally and says so on the page.
+pub async fn buy_pass(State(app): State<Shared>, Form(f): Form<BuyForm>) -> Response {
+    let Some(p) = PASSES.iter().find(|p| p.kind == f.pass) else { return err("Unknown pass.") };
+    let s = app.store.lock().unwrap();
+    let price = if is_student_email(&s.profile().email) { p.student_price } else { p.price };
+    let msg = match s.start_pass(p.kind, p.days) {
+        Ok(until) => format!(
+            "{} started, valid until {until}. In the real app this is a \u{20b9}{price} UPI payment; in this demo no money moved. It will not renew by itself.",
+            p.name
+        ),
+        Err(e) => format!("Could not start the pass: {e}"),
+    };
+    Redirect::to(&format!("/plan?msg={}", mail::urlencode(&msg))).into_response()
+}
+
+pub async fn end_pass(State(app): State<Shared>) -> Response {
+    let _ = app.store.lock().unwrap().end_pass();
+    Redirect::to("/plan?msg=Pass+ended.+You+are+on+Free.").into_response()
+}
+
+#[derive(Deserialize)]
+pub struct RedeemForm {
+    code: String,
+}
+
+pub async fn redeem(State(app): State<Shared>, Form(f): Form<RedeemForm>) -> Response {
+    let code = f.code.trim().to_uppercase();
+    let ok_shape = code.starts_with("SANJOG-") && code.len() == 12;
+    let msg = if !ok_shape {
+        "That does not look like an invite code (SANJOG- and 5 letters or digits).".to_string()
+    } else {
+        match app.store.lock().unwrap().redeem(&code, INVITE_BONUS) {
+            Ok(true) => format!("Code accepted: {INVITE_BONUS} extra free drafts this month. Your friend gets {INVITE_BONUS} too."),
+            Ok(false) => "You have already used an invite code, or this is your own code.".to_string(),
+            Err(e) => format!("Could not redeem: {e}"),
+        }
+    };
+    Redirect::to(&format!("/plan?msg={}", mail::urlencode(&msg))).into_response()
 }
 
 // ---------- Screen 5: track ----------

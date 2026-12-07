@@ -30,7 +30,7 @@
   </nav>
   <div class="status caption-1">
     <a class="plan-meter{% if nav.active == "plan" %} is-current{% endif %}" href="/plan">
-      {% if nav.pro %}<span class="plan-name">Pro plan</span><span>{{ nav.drafts_used }} drafts this month</span>
+      {% if nav.pro %}<span class="plan-name">{{ nav.pass_name }}</span><span>Until {{ nav.pass_until }}, no draft cap</span>
       {% else %}<span class="plan-name">Free plan</span><span>{{ nav.drafts_used }} of {{ nav.drafts_limit }} drafts this month</span>
       <span class="meter" aria-hidden="true"><span style="width: {{ nav.drafts_pct }}%"></span></span>{% endif %}
     </a>
