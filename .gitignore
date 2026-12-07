@@ -35,3 +35,6 @@ target/
 
 # Local screenshots and browser logs
 .playwright-mcp/
+
+# Per-lane dev env files written by scripts/dev.sh (hold SMTP settings)
+.dev-*.env

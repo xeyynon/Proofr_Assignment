@@ -25,14 +25,14 @@ pub struct App {
 
 pub type Shared = Arc<App>;
 
-fn page<T: Template>(t: T) -> Response {
+pub(crate) fn page<T: Template>(t: T) -> Response {
     match t.render() {
         Ok(html) => Html(html).into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, format!("template error: {e}")).into_response(),
     }
 }
 
-fn err(msg: impl std::fmt::Display) -> Response {
+pub(crate) fn err(msg: impl std::fmt::Display) -> Response {
     (StatusCode::BAD_REQUEST, Html(format!("<p class=\"error\" role=\"alert\">{}</p>", askama_escape(&msg.to_string())))).into_response()
 }
 
@@ -58,7 +58,7 @@ pub struct Nav {
     pub sample: bool,
 }
 
-async fn nav(app: &App, active: &'static str) -> Nav {
+pub(crate) async fn nav(app: &App, active: &'static str) -> Nav {
     let ok = app.llm.available().await;
     let (used, pass, limit) = {
         let s = app.store.lock().unwrap();
@@ -607,7 +607,7 @@ pub struct PeopleQuery {
     now: String,
 }
 
-fn ranked(app: &App) -> (Vec<Match>, Profile, Vec<UserFact>) {
+pub(crate) fn ranked(app: &App) -> (Vec<Match>, Profile, Vec<UserFact>) {
     let (p, facts) = {
         let s = app.store.lock().unwrap();
         (s.profile(), s.facts())

@@ -10,8 +10,14 @@
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/tokens.css">
 <link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/track.css">
+<link rel="stylesheet" href="/static/onboarding.css">
+<link rel="stylesheet" href="/static/settings.css">
 <script src="/static/htmx.min.js" defer></script>
 <script src="/static/app.js" defer></script>
+<script src="/static/track.js" defer></script>
+<script src="/static/onboarding.js" defer></script>
+<script src="/static/palette.js" defer></script>
 </head>
 <body>
 <div class="shell">
@@ -43,6 +49,7 @@
     </a>
     {% if nav.demo_mode %}<p class="demo" title="Enforced on the server: every email goes to your own address">Demo mode: emails go only to you</p>{% endif %}
     <p title="The language model used for reading CVs and writing drafts">Model: {{ nav.model }}</p>
+    <a class="menu-link{% if nav.active == "settings" %} is-current{% endif %}" href="/settings">Settings</a>
     <label class="theme">Theme
       <select id="theme">
         <option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option>
@@ -56,9 +63,9 @@
 <main>
 {% block main %}{% endblock %}
 </main>
-<footer class="foot caption-1">
+{% block footer %}<footer class="foot caption-1">
   {{ nav.companies }} startups and {{ nav.founders }} founders, each fact linked to the page it came from{% if !nav.collected.is_empty() %}, collected {{ nav.collected }}{% endif %}.{% if nav.demo_mode %} Demo mode is on, so nothing is sent to a founder.{% endif %}
-</footer>
+</footer>{% endblock %}
 </div>
 </div>
 </body>

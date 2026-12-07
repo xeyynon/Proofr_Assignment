@@ -7,6 +7,10 @@ mod rank;
 mod store;
 mod text;
 mod web;
+// One module per lane (2026-12-07): each owns its handlers and routes.
+mod board;
+mod onboard;
+mod settings;
 
 use axum::routing::{get, post};
 use axum::{extract::DefaultBodyLimit, response::Redirect, Router};
@@ -38,7 +42,6 @@ async fn main() -> anyhow::Result<()> {
     );
 
     let router = Router::new()
-        .route("/", get(|| async { Redirect::to("/background") }))
         .route("/health", get(|| async { "ok" }))
         .route("/background", get(web::background))
         .route("/background/cv", post(web::upload_cv))
@@ -67,6 +70,9 @@ async fn main() -> anyhow::Result<()> {
         .route("/track", get(web::track))
         .route("/track.csv", get(web::track_csv))
         .route("/track/{id}", post(web::update_track))
+        .merge(board::routes())
+        .merge(onboard::routes())
+        .merge(settings::routes())
         .nest_service("/static", ServeDir::new(root.join("static")))
         .layer(DefaultBodyLimit::max(6 * 1024 * 1024))
         .with_state(app);
