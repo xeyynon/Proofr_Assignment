@@ -624,3 +624,11 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 .letter .meter-line { margin: var(--s2) 0 0; }
 .page-head #see-people .btn { margin-top: var(--s4); }
 @media (max-width: 760px) { .sample-banner { width: calc(100% - 2 * var(--s4)); margin-top: var(--s4); } }
+/* Phones: the banner is one short line so the page title stays near the top (audit 2026-12-07d, UI-04). */
+.sample-banner .banner-short { display: none; }
+@media (max-width: 640px) {
+  .sample-banner { flex-wrap: nowrap; padding: var(--s1) var(--s3); }
+  .sample-banner .banner-long { display: none; }
+  .sample-banner .banner-short { display: inline; }
+  .sample-banner .btn.small { white-space: nowrap; }
+}
