@@ -72,9 +72,7 @@
 <main>
 {% block main %}{% endblock %}
 </main>
-{% block footer %}<footer class="foot caption-1">
-  {{ nav.companies }} startups and {{ nav.founders }} founders, each fact linked to the page it came from{% if !nav.collected.is_empty() %}, collected {{ nav.collected }}{% endif %}.{% if nav.demo_mode %} Demo mode is on, so nothing is sent to a founder.{% endif %}
-</footer>{% endblock %}
+{% block footer %}{% endblock %}
 </div>
 </div>
 </body>
