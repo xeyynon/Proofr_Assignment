@@ -867,7 +867,7 @@ pub async fn review(State(app): State<Shared>, Query(q): Query<ReviewQuery>) -> 
     } else {
         String::new()
     };
-    page(ReviewPage { nav, queue, current, smtp_ready: app.mailer.smtp_ready(), limit_note })
+    page(ReviewPage { nav, queue, current, smtp_ready: crate::google::can_send(&app), limit_note })
 }
 
 #[derive(Deserialize)]
@@ -935,7 +935,7 @@ pub async fn generate(State(app): State<Shared>, Path(id): Path<String>, Form(g)
     let v = draft_view(&app, d);
     page(DraftPartial {
             v,
-            model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: app.mailer.smtp_ready(), demo_mode: app.mailer.demo_mode, note })
+            model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: crate::google::can_send(&app), demo_mode: app.mailer.demo_mode, note })
 }
 
 pub async fn bulk_draft(State(app): State<Shared>, body: String) -> Response {
@@ -1006,7 +1006,7 @@ pub async fn save_draft(State(app): State<Shared>, Path(id): Path<String>, Form(
     let v = draft_view(&app, d);
     page(DraftPartial {
             v,
-            model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: app.mailer.smtp_ready(), demo_mode: app.mailer.demo_mode, note: "Saved and re-checked.".into() })
+            model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: crate::google::can_send(&app), demo_mode: app.mailer.demo_mode, note: "Saved and re-checked.".into() })
 }
 
 #[derive(Deserialize)]
@@ -1053,7 +1053,7 @@ pub async fn send(State(app): State<Shared>, Path(id): Path<String>, Form(f): Fo
         return page(DraftPartial {
             v,
             model_ok: app.llm.available().await, pro_plan: is_pro(&app),
-            smtp_ready: app.mailer.smtp_ready(),
+            smtp_ready: crate::google::can_send(&app),
             demo_mode: app.mailer.demo_mode,
             note: "Some sentences are not backed by a stored fact. Edit them, or tick the box to confirm they are true.".into(),
         });
@@ -1063,15 +1063,29 @@ pub async fn send(State(app): State<Shared>, Path(id): Path<String>, Form(f): Fo
         (s.profile().email, if v.attach { s.cv_file() } else { None })
     };
     let attached = attachment.as_ref().map(|(name, _, _)| askama_escape(name));
-    let note = match app.mailer.send(&v.to, &profile_email, &v.founder_name, &d.subject, &d.body, attachment).await {
+    // A connected Google account sends through Gmail, with the same demo-mode guard as SMTP.
+    let gmail = crate::google::status(&app).connected();
+    let result = if gmail {
+        let to = app.mailer.resolve(&v.to, &profile_email);
+        let subject = if app.mailer.demo_mode { format!("[TEST, would go to {}] {}", v.founder_name, d.subject) } else { d.subject.clone() };
+        if to.is_empty() {
+            Err(anyhow::anyhow!("No address to send the test to. Add your email on the Background screen."))
+        } else {
+            crate::google::send_gmail(&app, &to, &subject, &d.body, attachment).await.map(|_| mail::Outcome::Sent { to })
+        }
+    } else {
+        app.mailer.send(&v.to, &profile_email, &v.founder_name, &d.subject, &d.body, attachment).await
+    };
+    let via = if gmail { " through Gmail" } else { "" };
+    let note = match result {
         Ok(mail::Outcome::Sent { to }) => {
             let s = app.store.lock().unwrap();
             let _ = s.set_stage(&id, "Sent");
-            let _ = s.log(&id, &format!("Test email sent to {to}"));
+            let _ = s.log(&id, &format!("Test email sent to {to}{via}"));
             let to = askama_escape(&to);
             match &attached {
-                Some(name) => format!("Sent a test copy to {to} with your CV ({name}) attached. Marked as Sent."),
-                None => format!("Sent a test copy to {to}. Marked as Sent."),
+                Some(name) => format!("Sent a test copy to {to}{via} with your CV ({name}) attached. Marked as Sent."),
+                None => format!("Sent a test copy to {to}{via}. Marked as Sent."),
             }
         }
         Ok(mail::Outcome::NotConfigured { compose_url }) => {
@@ -1087,7 +1101,7 @@ pub async fn send(State(app): State<Shared>, Path(id): Path<String>, Form(f): Fo
     let v = draft_view(&app, d);
     page(DraftPartial {
             v,
-            model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: app.mailer.smtp_ready(), demo_mode: app.mailer.demo_mode, note })
+            model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: crate::google::can_send(&app), demo_mode: app.mailer.demo_mode, note })
 }
 
 #[derive(Deserialize)]
@@ -1109,7 +1123,7 @@ pub async fn set_attach(State(app): State<Shared>, Path(id): Path<String>, Form(
     let note = if on { "CV will be attached." } else { "CV will not be attached." };
     page(DraftPartial {
             v,
-            model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: app.mailer.smtp_ready(), demo_mode: app.mailer.demo_mode, note: note.into() })
+            model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: crate::google::can_send(&app), demo_mode: app.mailer.demo_mode, note: note.into() })
 }
 
 /// Pro: replace the draft with a short follow-up and open it in review.

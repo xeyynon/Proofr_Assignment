@@ -103,7 +103,7 @@ pub fn date_in_days(n: i64) -> String {
 }
 
 /// Howard Hinnant's days-to-civil algorithm.
-fn civil_from_days(z: i64) -> (i64, u32, u32) {
+pub(crate) fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z.rem_euclid(146_097);
@@ -148,7 +148,11 @@ impl Store {
                month TEXT PRIMARY KEY, drafts INTEGER NOT NULL DEFAULT 0);
              CREATE TABLE IF NOT EXISTS cv_file (
                id INTEGER PRIMARY KEY CHECK (id = 1), filename TEXT NOT NULL, mime TEXT NOT NULL,
-               bytes BLOB NOT NULL, size INTEGER NOT NULL, uploaded_at TEXT NOT NULL);",
+               bytes BLOB NOT NULL, size INTEGER NOT NULL, uploaded_at TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS google_account (
+               id INTEGER PRIMARY KEY CHECK (id = 1), email TEXT NOT NULL, access_token TEXT NOT NULL,
+               refresh_token TEXT NOT NULL DEFAULT '', expires_at INTEGER NOT NULL DEFAULT 0,
+               scope TEXT NOT NULL DEFAULT '');",
         )?;
         // Per-draft choice to attach the stored CV; ignore the error when the column already exists.
         let _ = conn.execute("ALTER TABLE drafts ADD COLUMN attach_cv INTEGER NOT NULL DEFAULT 1", []);
@@ -512,6 +516,62 @@ impl Store {
             .unwrap()
             .filter_map(Result::ok)
             .collect()
+    }
+}
+
+/// The connected Google account. No Debug derive, so tokens never reach a log line by accident.
+#[derive(Clone)]
+pub struct GoogleAccount {
+    pub email: String,
+    pub access_token: String,
+    pub refresh_token: String,
+    /// Unix seconds.
+    pub expires_at: i64,
+    pub scope: String,
+}
+
+impl Store {
+    pub fn google_account(&self) -> Option<GoogleAccount> {
+        self.conn
+            .query_row("SELECT email,access_token,refresh_token,expires_at,scope FROM google_account WHERE id=1", [], |r| {
+                Ok(GoogleAccount { email: r.get(0)?, access_token: r.get(1)?, refresh_token: r.get(2)?, expires_at: r.get(3)?, scope: r.get(4)? })
+            })
+            .optional()
+            .ok()
+            .flatten()
+    }
+
+    /// Only the email, for status checks.
+    pub fn google_email(&self) -> String {
+        self.conn
+            .query_row("SELECT email FROM google_account WHERE id=1", [], |r| r.get(0))
+            .optional()
+            .ok()
+            .flatten()
+            .unwrap_or_default()
+    }
+
+    pub fn save_google(&self, a: &GoogleAccount) -> anyhow::Result<()> {
+        self.conn.execute(
+            "INSERT INTO google_account (id,email,access_token,refresh_token,expires_at,scope) VALUES (1,?1,?2,?3,?4,?5)
+             ON CONFLICT(id) DO UPDATE SET email=?1, access_token=?2, refresh_token=?3, expires_at=?4, scope=?5",
+            params![a.email, a.access_token, a.refresh_token, a.expires_at, a.scope],
+        )?;
+        Ok(())
+    }
+
+    /// After a refresh: a new access token; the refresh token stays.
+    pub fn set_google_access(&self, access_token: &str, expires_at: i64) -> anyhow::Result<()> {
+        self.conn.execute(
+            "UPDATE google_account SET access_token=?1, expires_at=?2 WHERE id=1",
+            params![access_token, expires_at],
+        )?;
+        Ok(())
+    }
+
+    pub fn delete_google(&self) -> anyhow::Result<()> {
+        self.conn.execute("DELETE FROM google_account", [])?;
+        Ok(())
     }
 }
 

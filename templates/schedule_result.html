@@ -1,0 +1,19 @@
+{# Result of POST /calendar/{id}: the created event when Google is connected, otherwise two fallbacks. #}
+<div class="schedule-result" role="status">
+  {% if booked %}
+  <p>Call with {{ founder_name }} booked for {{ when }} India time ({{ minutes }} minutes). Marked as Call booked.</p>
+  <p>
+    {% if !event_link.is_empty() %}<a class="btn small" href="{{ event_link }}" target="_blank" rel="noopener">Open in Google Calendar</a>{% else %}<span class="caption-1">The event is in your Google Calendar.</span>{% endif %}
+    {% if !meet_link.is_empty() %}<a class="btn small" href="{{ meet_link }}" target="_blank" rel="noopener">Google Meet link</a>{% elif meet_requested %}<span class="caption-1">Google did not return a Meet link for this event.</span>{% endif %}
+  </p>
+  <p class="caption-1">No guests were invited. {% if demo_mode %}Demo mode is on, so the founder is never invited.{% else %}This version does not add guests; share the link with the founder yourself.{% endif %}</p>
+  {% else %}
+  {% if !note.is_empty() %}<p class="caption-1">{{ note }}</p>{% endif %}
+  <p>Add the call with {{ founder_name }} on {{ when }} India time ({{ minutes }} minutes) to your calendar:</p>
+  <p>
+    <a class="btn small" href="{{ template_url }}" target="_blank" rel="noopener">Add to Google Calendar</a>
+    <a class="btn small" href="{{ ics_url }}" target="_blank" rel="noopener" download>Download .ics</a>
+  </p>
+  <p class="caption-1">Meet links need a connected Google account.{% if configured %} Connect Google in <a href="/settings">Settings</a> to create the event and a Meet link directly.{% endif %} Nobody else is invited.</p>
+  {% endif %}
+</div>
