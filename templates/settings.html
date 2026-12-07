@@ -15,7 +15,7 @@
       <dt>Name</dt><dd>{% if name.is_empty() %}<span class="secondary">Not added</span>{% else %}{{ name }}{% endif %}</dd>
       <dt>Email</dt><dd>{% if email.is_empty() %}<span class="secondary">Not added</span>{% else %}{{ email }}{% endif %}</dd>
     </dl>
-    <p><a href="/background">Edit your name and email on Background</a></p>
+    <p><a class="btn" href="/background">Edit your name and email</a></p>
   </section>
 
   <section class="panel" aria-labelledby="set-sending">
@@ -81,7 +81,7 @@
       <dt>Size</dt><dd>{{ cv_kb }} KB</dd>
       {% if !cv_uploaded.is_empty() %}<dt>Uploaded</dt><dd>{{ cv_uploaded }}</dd>{% endif %}
     </dl>
-    <p><a href="/cv/file">Open the stored file</a></p>
+    <p><a class="btn" href="/cv/file">Open the stored file</a></p>
     {% endif %}
   </section>
 
@@ -112,7 +112,7 @@
       <dt>Current</dt><dd>{% if nav.pro %}{{ nav.pass_name }}, until {{ nav.pass_until }}{% else %}Free plan, {{ nav.drafts_used }} of {{ nav.drafts_limit }} drafts used this month{% endif %}</dd>
       <dt>Invite code</dt><dd><code>{{ invite_code }}</code></dd>
     </dl>
-    <p><a href="/plan">See plans</a></p>
+    <p><a class="btn" href="/plan">See plans and passes</a></p>
   </section>
 
   <section class="panel" aria-labelledby="set-data">
