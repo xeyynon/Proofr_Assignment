@@ -12,7 +12,28 @@
   <a class="btn primary" href="/people">Choose founders</a>
 </div>
 {% else %}
-{% if due_count > 0 %}<p class="notice" role="status"><b>{{ due_count }} follow-up{% if due_count != 1 %}s{% endif %} due.</b> They are at the top of the table.</p>{% endif %}
+<p class="sr-only" role="status" id="board-status"></p>
+<div id="track-body">
+<div id="due-note">{% if due_count > 0 %}<p class="notice" role="status"><b>{{ due_count }} follow-up{% if due_count != 1 %}s{% endif %} due.</b> They are first in the Sent column and at the top of the table.</p>{% endif %}</div>
+<div class="view-switch" role="group" aria-label="View">
+  <button type="button" class="seg" data-view="board" aria-pressed="true">Board</button>
+  <button type="button" class="seg" data-view="table" aria-pressed="false">Table</button>
+</div>
+<div id="view-board" class="board-wrap">
+  <div class="board" id="board">
+    {% for (s, n) in counts %}
+    <section class="bcol" data-stage="{{ s }}" aria-labelledby="col-h-{{ loop.index }}">
+      <h2 class="bcol-h" id="col-h-{{ loop.index }}">{{ s }} <span class="bcol-n">{{ n }}</span></h2>
+      <ul class="bcol-cards">
+        {% for r in rows %}{% if r.o.stage == **s %}{% include "board_card.html" %}{% endif %}{% endfor %}
+      </ul>
+      <p class="bcol-empty">{{ crate::board::empty_text(s) }}</p>
+    </section>
+    {% endfor %}
+  </div>
+  <p class="board-hint">Drag a card to another column, or use its Move to list.</p>
+</div>
+<div id="view-table" hidden>
 <ul class="legend" id="legend" aria-label="Founders per stage">
   {% for (s, n) in counts %}<li><span class="n">{{ n }}</span>{{ s }}</li>{% endfor %}
 </ul>
@@ -27,6 +48,8 @@
   </tbody>
 </table>
 </div>
+</div>
 <p><a class="btn" href="/track.csv" download>Export as CSV</a></p>
+</div>
 {% endif %}
 {% endblock %}

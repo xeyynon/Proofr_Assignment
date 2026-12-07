@@ -57,6 +57,13 @@
     {% endif %}
   </section>
 
+  {% if !timeline.is_empty() %}
+  <section>
+    <h3>Outreach so far</h3>
+    {% include "board_timeline.html" %}
+  </section>
+  {% endif %}
+
   {% if !sources.is_empty() %}
   <section>
     <h3>Sources</h3>

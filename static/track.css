@@ -1,1 +1,73 @@
 /* Lane file: track. Owned by one builder; tokens only (static/tokens.css). */
+
+/* Board / Table switch (UI-171 family: the selected tile is the card colour, the label carries the choice) */
+.view-switch { display: inline-flex; gap: 2px; padding: 3px; margin: 0 0 var(--s4); background: var(--surface-sunk); border-radius: var(--radius); }
+.view-switch .seg { min-height: 36px; padding: 0 var(--s4); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-secondary); font: inherit; font-weight: 500; cursor: pointer; }
+.view-switch .seg[aria-pressed="true"] { background: var(--surface-card); color: var(--text-primary); font-weight: 650; box-shadow: 0 0 0 1px var(--border-subtle); }
+.view-switch .seg:focus-visible { outline-offset: -2px; }
+
+/* Board: five columns on a wide screen, a snapping row in the middle, stacked on a phone */
+.board-wrap { container-type: inline-size; }
+.board { display: grid; grid-template-columns: 1fr; gap: var(--s3); }
+@container (min-width: 560px) {
+  .board { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: var(--s2); }
+  .bcol { scroll-snap-align: start; min-height: 140px; }
+}
+@container (min-width: 960px) {
+  .board { grid-auto-columns: minmax(0, 1fr); overflow-x: visible; }
+}
+.bcol { min-width: 0; padding: var(--s2); border-radius: var(--radius-card); outline: 2px solid transparent; outline-offset: -2px; }
+.bcol-h { display: flex; align-items: baseline; gap: var(--s2); margin: 0 0 var(--s2); padding: 0 var(--s1); font-size: 1rem; font-weight: 650; }
+.bcol-n { color: var(--text-secondary); font-weight: 500; font-variant-numeric: tabular-nums; }
+.bcol-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.bcol-empty { margin: 0; padding: var(--s3) var(--s1); font-size: 0.85rem; line-height: 1.45; color: var(--text-secondary); }
+.bcol:has(.bcard) .bcol-empty { display: none; }
+.board.is-dragging .bcol { outline: 1px dashed var(--field-line); }
+.board.is-dragging .bcol.is-over { outline: 2px solid var(--select-ring); }
+.board-hint { margin: var(--s2) 0 var(--s5); font-size: 0.85rem; color: var(--text-secondary); }
+
+.bcard { min-width: 0; padding: var(--s3); background: var(--surface-card); border-radius: var(--radius-card); }
+.bcard.is-dragging { opacity: 0.5; }
+.bcard[aria-busy="true"] { opacity: 0.6; }
+@media (hover: hover) and (pointer: fine) { .bcard { cursor: grab; } .bcard select, .bcard a, .bcard summary { cursor: pointer; } }
+.bcard-name { margin: 0; font-size: 1rem; font-weight: 650; overflow-wrap: anywhere; }
+.bcard-name a { color: var(--text-primary); text-decoration: none; }
+.bcard-name a:hover { text-decoration: underline; }
+.bcard-co, .bcard-meta { margin: 2px 0 0; font-size: 0.85rem; line-height: 1.45; color: var(--text-secondary); overflow-wrap: anywhere; }
+.bcard .due { display: flex; align-items: flex-start; margin: var(--s1) 0 0; }
+.bcard .due .icon { margin-top: 3px; }
+.bcard-tl { margin-top: var(--s2); font-size: 0.85rem; }
+.bcard-tl summary { width: fit-content; padding: 2px 0; color: var(--text-secondary); }
+.bmove { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); margin-top: var(--s3); }
+.bmove label { width: 100%; font-size: 0.8rem; color: var(--text-secondary); }
+.bmove select { flex: 1 1 0; min-width: 0; min-height: 34px; padding: 2px var(--s2); font-size: 0.9rem; }
+@media (pointer: coarse) { .bmove select { min-height: 44px; } }
+.board-wrap .nowrap, .tl .nowrap { white-space: nowrap; }
+.bmove .btn { flex: none; }
+.bcard { container-type: inline-size; }
+@container (max-width: 165px) { .bmove select { flex-basis: 100%; } }
+
+/* Timeline: a vertical line through the marks. Done = filled dot with a check, now = ring,
+   upcoming follow-up = dashed ring (UI-154). The word is always beside the mark. */
+.tl { list-style: none; margin: var(--s2) 0 0; padding: 0; }
+.tl-step { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: var(--s2); padding-bottom: var(--s3); }
+.tl-step:last-child { padding-bottom: 0; }
+.tl-step:not(:last-child)::before { content: ""; position: absolute; left: 8px; top: 20px; bottom: 2px; width: 2px; background: var(--border-subtle); }
+.tl-mark { grid-row: 1 / span 2; box-sizing: border-box; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; }
+.tl-mark .icon { width: 12px; height: 12px; stroke-width: 2.4; vertical-align: 0; }
+.is-done .tl-mark { background: var(--text-primary); color: var(--surface-card); }
+.is-current .tl-mark { border: 2.5px solid var(--text-primary); background: var(--surface-card); }
+.is-next .tl-mark { border: 2px dashed var(--text-secondary); background: var(--surface-card); }
+.tl-word { overflow-wrap: anywhere; }
+.is-current .tl-word { font-weight: 650; }
+.is-next .tl-word { color: var(--text-secondary); }
+.tl-now { font-size: 0.8rem; font-weight: 500; color: var(--text-secondary); }
+.tl-at { grid-column: 2; font-size: 0.8rem; color: var(--text-secondary); }
+
+@media (forced-colors: active) {
+  .bcard, .bcol { border: 1px solid CanvasText; }
+  .board.is-dragging .bcol.is-over { outline-color: Highlight; }
+  .is-done .tl-mark { forced-color-adjust: none; background: CanvasText; color: Canvas; }
+  .view-switch .seg[aria-pressed="true"] { outline: 2px solid CanvasText; }
+}
+@media (prefers-reduced-motion: reduce) { .board { scroll-behavior: auto; } }

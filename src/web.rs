@@ -688,6 +688,8 @@ struct ProfileView {
     has_draft: bool,
     why_now: Vec<Signal>,
     pro: bool,
+    /// "Outreach so far" (lane A); empty when the founder was never drafted.
+    timeline: Vec<crate::board::Step>,
 }
 
 pub async fn profile(State(app): State<Shared>, Path(id): Path<String>) -> Response {
@@ -733,6 +735,15 @@ pub async fn profile(State(app): State<Shared>, Path(id): Path<String>) -> Respo
     let email = app.pool.best_email(&id).cloned();
     let email_cite = Cited { label: "", value: String::new(), cite: email.as_ref().map(|e| src.cite(&e.evidence_url)).unwrap_or(0) };
     let has_draft = app.store.lock().unwrap().draft(&id).is_some();
+    let (events, outreach) = {
+        let s = app.store.lock().unwrap();
+        (s.events(&id), s.outreach(&id))
+    };
+    let timeline = match &outreach {
+        Some(o) => crate::board::timeline(&events, &o.stage, &o.follow_up),
+        None => crate::board::timeline(&events, "", ""),
+    };
+    let pro = is_pro(&app);
     page(ProfileView {
         m,
         rank: i + 1,
@@ -746,7 +757,8 @@ pub async fn profile(State(app): State<Shared>, Path(id): Path<String>) -> Respo
         email_cite,
         has_draft,
         why_now: signals(&app.pool, &id_company),
-        pro: is_pro(&app),
+        pro,
+        timeline,
     })
 }
 
@@ -1312,6 +1324,8 @@ pub struct TrackRow {
     /// Sent, not answered, and the follow-up date has come.
     pub due: bool,
     pub pro: bool,
+    /// Oldest first, for the board card (lane A).
+    pub timeline: Vec<crate::board::Step>,
 }
 
 #[derive(Template)]
@@ -1336,7 +1350,9 @@ struct TrackRowPartial {
 
 fn track_row(app: &App, o: Outreach) -> TrackRow {
     let f = app.pool.founder(&o.founder_id);
-    let last_event = app.store.lock().unwrap().events(&o.founder_id).first().map(|(w, a)| format!("{w} ({a})")).unwrap_or_default();
+    let events = app.store.lock().unwrap().events(&o.founder_id);
+    let last_event = events.first().map(|(w, a)| format!("{w} ({a})")).unwrap_or_default();
+    let timeline = crate::board::timeline(&events, &o.stage, &o.follow_up);
     let due = o.stage == "Sent" && !o.follow_up.is_empty() && o.follow_up.as_str() <= crate::store::today().as_str();
     TrackRow {
         name: f.map(|f| f.name.clone()).unwrap_or_else(|| o.founder_id.clone()),
@@ -1344,6 +1360,7 @@ fn track_row(app: &App, o: Outreach) -> TrackRow {
         last_event,
         due,
         pro: is_pro(app),
+        timeline,
         o,
     }
 }
