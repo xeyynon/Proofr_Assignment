@@ -40,6 +40,31 @@
     }
   });
 
+  // Top-bar menu (plan, demo mode, model, theme): a disclosure. Esc closes it and returns focus
+  // to the button; a click outside closes it.
+  function menuParts() { return { btn: document.getElementById("menu-btn"), box: document.getElementById("app-menu") }; }
+  function setMenu(open) {
+    var m = menuParts();
+    if (!m.btn || !m.box) return;
+    m.box.hidden = !open;
+    m.btn.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  document.addEventListener("click", function (e) {
+    var m = menuParts();
+    if (!m.btn) return;
+    if (m.btn.contains(e.target)) { setMenu(m.box.hidden); return; }
+    if (!m.box.hidden && !m.box.contains(e.target)) setMenu(false);
+  });
+  document.addEventListener("keydown", function (e) {
+    var m = menuParts();
+    if (e.key === "Escape" && m.box && !m.box.hidden) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setMenu(false);
+      m.btn.focus();
+    }
+  }, true);
+
   // Drawer: remember the row that opened it, focus the heading, Esc or Close returns focus.
   var opener = null;
   document.addEventListener("click", function (e) {

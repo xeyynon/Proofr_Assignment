@@ -67,16 +67,31 @@ html[data-nav="rail"] .shell { grid-template-columns: var(--side-w-rail) minmax(
   box-shadow: inset 0 0 0 1px var(--field-line); font-size: 0.75rem; font-variant-numeric: tabular-nums;
 }
 .steps a[aria-current="page"] .step-n { background: var(--text-primary); color: var(--surface-card); box-shadow: none; font-weight: 700; }
-.status { margin-top: auto; display: grid; gap: var(--s2); padding: 0 var(--s3) 0 var(--s2); }
-.status p { margin: 0; }
-.status .demo { color: var(--text-primary); font-weight: 600; }
+/* Top bar: plan, demo mode, model and theme live behind one menu button (owner's request 2026-12-07, UI-51) */
+.topbar { display: flex; justify-content: flex-end; padding: var(--s3) var(--s5) 0; }
+.menu { position: relative; }
+.menu-btn {
+  display: inline-grid; place-items: center; width: 40px; height: 40px;
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--surface-card);
+  color: var(--text-primary); cursor: pointer;
+}
+.menu-btn[aria-expanded="true"] { border-color: var(--field-line); background: var(--surface-sunk); }
+.menu-btn .icon { width: 18px; height: 18px; }
+.app-menu {
+  position: absolute; right: 0; top: calc(100% + var(--s2)); width: 280px; padding: var(--s4);
+  gap: var(--s3); background: var(--surface-card); border: 1px solid transparent; border-radius: var(--radius);
+  box-shadow: var(--shadow-menu); z-index: var(--z-menu);
+}
+.app-menu:not([hidden]) { display: grid; }
+.app-menu p { margin: 0; }
+.app-menu .demo { color: var(--text-primary); font-weight: 600; }
 .theme { display: flex; align-items: center; gap: var(--s2); }
 .theme select { margin: 0; padding: 2px var(--s2); min-height: 32px; width: auto; font-size: 0.85rem; }
 
 /* Rail state (hidden menu): labels and status hide, step numbers stay so navigation still works */
 html[data-nav="rail"] .sidebar { padding-left: var(--s2); gap: var(--s4); }
 html[data-nav="rail"] .side-top { flex-direction: column; padding: 0 var(--s2) 0 0; }
-html[data-nav="rail"] .brand-full, html[data-nav="rail"] .step-label, html[data-nav="rail"] .status { display: none; }
+html[data-nav="rail"] .brand-full, html[data-nav="rail"] .step-label { display: none; }
 
 html[data-nav="rail"] .steps a { justify-content: center; padding: 0; }
 html[data-nav="rail"] .side-toggle .icon { transform: rotate(180deg); }
@@ -314,10 +329,11 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
   .side-toggle { display: none; }
   html[data-nav="rail"] .brand-full { display: inline; }
   html[data-nav="rail"] .step-label { display: inline; }
-  html[data-nav="rail"] .status { display: flex; }
   .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; order: 3; }
   .steps a, html[data-nav="rail"] .steps a { flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; padding: var(--s1) 2px; border-radius: var(--radius) var(--radius) 0 0; white-space: normal; text-align: center; line-height: 1.2; font-size: 0.8rem; }
-  .status { order: 2; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); align-items: center; }
+  .shell { position: relative; }
+  .topbar { position: absolute; top: var(--s3); right: var(--s3); padding: 0; z-index: var(--z-sticky); }
+  .app-menu { width: min(300px, calc(100vw - 2 * var(--s3))); }
   main { padding: var(--s5) var(--s4) var(--s7); }
   h1, .heading-1 { font-size: 1.9rem; }
   .person { grid-template-columns: auto 3.4rem minmax(0, 1fr); padding: var(--s4); gap: var(--s3); }
@@ -334,6 +350,7 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
   input:not([type=checkbox]), textarea, select { font-size: 16px; }
   .btn { min-height: 44px; }
   .fact .x { width: 40px; height: 40px; }
+  .menu-btn { width: 44px; height: 44px; }
   input[type=checkbox] { width: 24px; height: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {

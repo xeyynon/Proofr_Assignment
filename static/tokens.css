@@ -54,6 +54,7 @@
   --status-ok-ink: var(--green-700);
   --status-warn-ink: var(--rust-700);
   --shadow-overlay: 0 0 0 1px var(--border-subtle), -12px 0 32px var(--black-a12);
+  --shadow-menu: 0 0 0 1px var(--border-subtle), 0 8px 24px var(--black-a12);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -77,6 +78,7 @@
     --status-ok-ink: var(--green-300);
     --status-warn-ink: var(--rust-300);
     --shadow-overlay: 0 0 0 1px var(--border-subtle), -12px 0 32px var(--black-a40);
+    --shadow-menu: 0 0 0 1px var(--border-subtle), 0 8px 24px var(--black-a40);
   }
 }
 :root[data-theme="dark"] {
@@ -99,6 +101,7 @@
   --status-ok-ink: var(--green-300);
   --status-warn-ink: var(--rust-300);
   --shadow-overlay: 0 0 0 1px var(--border-subtle), -12px 0 32px var(--black-a40);
+  --shadow-menu: 0 0 0 1px var(--border-subtle), 0 8px 24px var(--black-a40);
 }
 
 :root {
@@ -113,7 +116,7 @@
   /* layout */
   --side-w: 232px; --side-w-rail: 68px; --drawer-w: 520px;
   /* z (UI-140) */
-  --z-sticky: 10; --z-drawer: 20;
+  --z-sticky: 10; --z-drawer: 20; --z-menu: 30;
   /* motion */
   --dur-quick: 120ms; --dur-standard: 200ms; --ease-out: cubic-bezier(.2, .7, .2, 1);
 }
