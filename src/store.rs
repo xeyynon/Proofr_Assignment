@@ -39,6 +39,9 @@ pub struct Claim {
     pub basis: Vec<String>,
     /// Words in the sentence that no stored fact supports.
     pub unsupported: Vec<String>,
+    /// Source URLs of the pool facts in `basis` (empty for the user's own facts). Older rows have none.
+    #[serde(default)]
+    pub sources: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
