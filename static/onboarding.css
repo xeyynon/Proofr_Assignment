@@ -1,1 +1,131 @@
-/* Lane file: onboarding. Owned by one builder; tokens only (static/tokens.css). */
+/* Lane file: onboarding. Owned by one builder; tokens only (static/tokens.css).
+   Welcome page (/ for first-time users), coach marks, skeletons for real model waits.
+   Motion: one drawing on load (welcome only) and a small transform-only parallax; nothing loops;
+   every animation lives inside prefers-reduced-motion: no-preference (UI-131). */
+
+/* ---------- Welcome page (standalone document, body.wl) ---------- */
+.wl { background: var(--surface-page); }
+.wl-top, .wl-main, .wl-foot-grid { max-width: 1120px; margin: 0 auto; padding-left: var(--s5); padding-right: var(--s5); }
+.wl-top { padding-top: var(--s5); }
+.wl-brand { display: inline-flex; align-items: center; gap: var(--s3); }
+.wl-name { display: block; font-weight: 700; letter-spacing: -0.01em; margin: 0; }
+.wl-sub { display: block; }
+.wl-main { padding-top: var(--s6); padding-bottom: var(--s7); }
+
+/* Hero: one wide white card; the entry block on the left, the drawing on the right (UI-26: wider, not taller). */
+.wl-hero {
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--s6); align-items: center;
+  background: var(--surface-card); border-radius: var(--radius-card); padding: var(--s7); overflow: clip;
+}
+.wl-hero h1 { font-size: clamp(2rem, 1.2rem + 2.6vw, 3rem); line-height: 1.05; margin-bottom: var(--s4); max-width: 18ch; }
+.wl-lede { font-size: 1.1rem; color: var(--text-secondary); max-width: 50ch; margin: 0; }
+.wl-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin: var(--s5) 0 var(--s3); }
+.wl-actions form { margin: 0; }
+.wl-actions .btn { min-height: 48px; }
+.wl-local { margin: 0; }
+.wl-nowrap { white-space: nowrap; }
+
+.wl-art { margin: 0; }
+.wl-art svg { display: block; width: 100%; height: auto; max-width: 440px; margin: 0 auto; overflow: visible; }
+.wl-art figcaption { text-align: center; margin-top: var(--s2); }
+.wl-path { fill: none; stroke: var(--text-primary); stroke-width: 3; stroke-linecap: round; }
+.wl-label { fill: var(--text-secondary); font: 600 15px/1 var(--font-ui); }
+.wl-dot { fill: var(--action-primary); }
+
+/* How it works: the app's own numbered rings (the step rail), not three cards. */
+.wl-how { margin-top: var(--s7); max-width: 72ch; }
+.wl-steps { list-style: none; margin: 0; padding: 0; counter-reset: wl-step; display: grid; gap: var(--s4); }
+.wl-steps li { counter-increment: wl-step; display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: var(--s3); }
+.wl-steps li::before {
+  content: counter(wl-step); grid-row: span 2; display: grid; place-items: center; width: 30px; height: 30px;
+  border: 1.5px solid var(--text-secondary); border-radius: 50%; font-weight: 700; font-size: 0.9rem; font-variant-numeric: tabular-nums;
+}
+.wl-step-name { font-weight: 700; color: var(--text-primary); }
+.wl-steps span { color: var(--text-secondary); }
+
+/* Fat footer (kindofui#fatfooter shape): brand, grouped links, honest data lines. */
+.wl-foot { background: var(--surface-card); padding: var(--s7) 0 var(--s6); }
+.wl-foot-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 0.8fr)) minmax(0, 1.4fr); gap: var(--s6); }
+.wl-foot-brand p { margin: 0 0 var(--s2); }
+.wl-foot h2 { font-size: 0.95rem; margin: 0 0 var(--s3); }
+.wl-foot ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.wl-foot a { color: var(--text-primary); }
+
+@media (max-width: 900px) {
+  .wl-hero { grid-template-columns: 1fr; padding: var(--s6) var(--s5); gap: var(--s5); }
+  .wl-art { order: -1; }
+  .wl-art svg { max-width: 300px; }
+  .wl-foot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wl-foot-brand { grid-column: 1 / -1; }
+}
+@media (max-width: 480px) {
+  .wl-top, .wl-main, .wl-foot-grid { padding-left: var(--s4); padding-right: var(--s4); }
+  .wl-hero { padding: var(--s5) var(--s4); }
+  .wl-actions .btn, .wl-actions form { width: 100%; }
+  .wl-foot-grid { grid-template-columns: 1fr; gap: var(--s5); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Two paths draw once and meet; then the marigold dot lands where they meet. Rare screen, may delight (UI-67). */
+  .wl-path { stroke-dasharray: 1; animation: wl-draw 900ms var(--ease-out) 150ms backwards; }
+  .wl-path-b { animation-delay: 280ms; }
+  .wl-dot { transform-box: fill-box; transform-origin: center; animation: wl-land 240ms var(--ease-out) 1100ms backwards; }
+}
+@keyframes wl-draw { from { stroke-dashoffset: 1; } }
+@keyframes wl-land { from { opacity: 0; transform: scale(0.6); } }
+
+/* ---------- Coach marks (injected by onboarding.js) ---------- */
+.coach {
+  position: absolute; z-index: calc(var(--z-drawer) - 1); width: min(320px, calc(100vw - 2 * var(--s4)));
+  background: var(--surface-card); color: var(--text-primary); border-radius: var(--radius-card);
+  box-shadow: var(--shadow-menu); padding: var(--s4) var(--s4) var(--s3);
+}
+.coach::before {   /* notch pointing at the control */
+  content: ""; position: absolute; left: var(--coach-notch, 24px); width: 12px; height: 12px; background: inherit;
+  transform: translateX(-50%) rotate(45deg); box-shadow: -1px -1px 0 var(--border-subtle);
+}
+.coach[data-side="below"]::before { top: -6px; }
+.coach[data-side="above"]::before { bottom: -6px; box-shadow: 1px 1px 0 var(--border-subtle); }
+.coach[data-side="right"]::before { left: 0; top: var(--coach-notch, 28px); transform: translate(-50%, -50%) rotate(45deg); box-shadow: -1px 1px 0 var(--border-subtle); }
+.coach-step { margin: 0 0 var(--s1); }
+.coach h2 { font-size: 1.05rem; margin: 0 0 var(--s1); }
+.coach p { margin: 0 0 var(--s3); }
+.coach-actions { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; justify-content: space-between; }
+.coach .btn { min-height: 40px; padding: var(--s1) var(--s4); }
+@media (max-width: 640px) {
+  .coach { position: fixed; left: var(--s4) !important; right: var(--s4); top: auto !important; bottom: var(--s4); width: auto; }
+  .coach::before { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .coach { animation: coach-in var(--dur-standard) var(--ease-out) backwards; }
+}
+@keyframes coach-in { from { opacity: 0; transform: translateY(4px); } }
+
+/* ---------- Skeletons: only for real waits on the local model; static, no shimmer (nothing loops) ---------- */
+.sk-chips { margin: 0 0 var(--s3); }
+.sk-chips .sk-h { width: 6rem; height: 1rem; margin-bottom: var(--s2); }
+.sk-row { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); }
+.sk-chip { display: block; height: 32px; width: 5.5rem; border-radius: var(--radius-sm); background: var(--surface-sunk); }
+.sk-chip.sk-w2 { width: 8rem; }
+.sk-chip.sk-w3 { width: 4rem; }
+.sk-line { display: block; height: 0.8rem; border-radius: 4px; background: var(--surface-sunk); }
+
+.busy-letter.htmx-request { display: block; }
+.busy-letter p { margin: 0 0 var(--s3); }
+.sk-letter { display: grid; gap: var(--s2); max-width: 62ch; padding: var(--s3) 0 var(--s1); }
+.sk-letter .sk-subject { width: 45%; height: 1rem; margin-bottom: var(--s2); }
+.sk-letter .sk-w80 { width: 80%; }
+.sk-letter .sk-w60 { width: 60%; }
+.sk-letter .sk-gap { height: var(--s2); }
+@media (prefers-reduced-motion: no-preference) {
+  /* Quick rewrites never flash the skeleton: it appears after 180 ms, fading in once (UI-64). */
+  .busy-letter.htmx-request .sk-letter { animation: sk-in var(--dur-standard) var(--ease-out) 180ms backwards; }
+}
+@keyframes sk-in { from { opacity: 0; } }
+
+@media (forced-colors: active) {
+  .sk-chip, .sk-line { border: 1px solid GrayText; }
+  .coach { border: 1px solid CanvasText; }
+  .wl-hero, .wl-foot { border: 1px solid CanvasText; }
+  .wl-dot { fill: CanvasText; }
+}
