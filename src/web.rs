@@ -1008,6 +1008,21 @@ pub struct SendForm {
     body: Option<String>,
 }
 
+/// After a mail-app send (no SMTP here): mark the founder Sent from the review screen, keeping the
+/// note and any follow-up date (audit F26). Returns one status line that replaces the button.
+pub async fn mark_sent(State(app): State<Shared>, Path(id): Path<String>) -> Response {
+    let due = {
+        let s = app.store.lock().unwrap();
+        if s.draft(&id).is_none() {
+            return err("Save a draft first.");
+        }
+        let _ = s.set_stage(&id, "Sent");
+        s.outreach(&id).map(|o| o.follow_up).unwrap_or_default()
+    };
+    let tail = if due.is_empty() { String::new() } else { format!(" Follow-up due {}.", askama_escape(&due)) };
+    Html(format!("<span class=\"caption-1\" role=\"status\">Marked as Sent.{tail}</span>")).into_response()
+}
+
 pub async fn send(State(app): State<Shared>, Path(id): Path<String>, Form(f): Form<SendForm>) -> Response {
     let Some(stored) = app.store.lock().unwrap().draft(&id) else { return err("Save a draft first.") };
     if let (Some(subject), Some(body)) = (f.subject.clone(), f.body.clone()) {
