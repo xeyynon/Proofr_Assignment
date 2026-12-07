@@ -5,7 +5,7 @@
     {% for r in v.versions %}
     <li{% if r.current %} aria-current="true"{% endif %}>
       <span class="version-label" id="vl-{{ r.id }}">{{ r.kind }} · <time datetime="{{ r.iso }}" data-utc>{{ r.at }}</time></span>
-      {% if r.current %}<span class="version-current">Current</span>{% else %}<button class="btn small quiet" type="button" id="vr-{{ r.id }}" aria-labelledby="vr-{{ r.id }} vl-{{ r.id }}" hx-post="/drafts/{{ v.d.founder_id }}/restore/{{ r.id }}" hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML">Restore</button>{% endif %}
+      {% if r.current %}<span class="version-current">Current</span>{% else %}<button class="btn small quiet" type="button" id="vr-{{ r.id }}" aria-labelledby="vr-{{ r.id }} vl-{{ r.id }}" hx-post="/drafts/{{ v.d.founder_id }}/restore/{{ r.id }}" hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML" hx-include="#letter-{{ v.d.founder_id }}">Restore</button>{% endif %}
     </li>
     {% endfor %}
   </ol>

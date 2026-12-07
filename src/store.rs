@@ -407,10 +407,12 @@ impl Store {
     /// Saves the draft and keeps its text in Versions. Every save point (generate, rewrite, save,
     /// send of edited text, follow-up) goes through here, so none can drop a version.
     pub fn save_draft(&self, d: &Draft) -> anyhow::Result<()> {
-        // A draft written before versions existed is kept before it is replaced (a no-op otherwise:
-        // it equals the latest version).
+        // A draft written before versions existed is kept before it is replaced. Skipped when any
+        // version already holds its text (an unsaved edit kept just now may be the newest one).
         if let Some(old) = self.draft(&d.founder_id) {
-            self.save_version(&old)?;
+            if !self.versions(&d.founder_id).iter().any(|v| v.subject == old.subject && v.body == old.body) {
+                self.save_version(&old)?;
+            }
         }
         self.conn.execute(
             "INSERT INTO drafts (founder_id,subject,body,claims,mode,updated_at) VALUES (?1,?2,?3,?4,?5,?6)
@@ -747,6 +749,16 @@ mod tests {
         s.save_draft(&draft("a", "new", "model (x)")).unwrap();
         let bodies: Vec<String> = s.versions("a").into_iter().map(|v| v.body).collect();
         assert_eq!(bodies, ["new", "old"]);
+    }
+
+    #[test]
+    fn a_kept_unsaved_edit_does_not_duplicate_the_stored_draft() {
+        let s = Store::open(":memory:").unwrap();
+        s.save_draft(&draft("a", "stored", "template, edited")).unwrap();
+        s.save_version(&draft("a", "unsaved", "template, edited")).unwrap();
+        s.save_draft(&draft("a", "new", "model (x)")).unwrap();
+        let bodies: Vec<String> = s.versions("a").into_iter().map(|v| v.body).collect();
+        assert_eq!(bodies, ["new", "unsaved", "stored"]);
     }
 
     #[test]

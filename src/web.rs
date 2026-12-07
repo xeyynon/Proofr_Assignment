@@ -1129,16 +1129,21 @@ async fn generate_one(app: &App, founder_id: &str, use_model: bool) -> Result<Dr
     app.store.lock().unwrap().draft(founder_id).ok_or(NoDraft::Unknown)
 }
 
-pub async fn generate(State(app): State<Shared>, Path(id): Path<String>, Form(g): Form<GenForm>) -> Response {
-    // Unsaved edits in the editor go to Versions first, so a rewrite never loses them.
-    let stored = app.store.lock().unwrap().draft(&id);
-    if let (Some(stored), Some(subject), Some(body)) = (stored, g.subject, g.body) {
+/// Unsaved text from the editor goes to Versions before the draft is replaced (rewrite, start over,
+/// restore), so it is never lost. Nothing happens when it equals the stored draft or is blank.
+fn keep_unsaved(app: &App, id: &str, subject: Option<String>, body: Option<String>) {
+    let stored = app.store.lock().unwrap().draft(id);
+    if let (Some(stored), Some(subject), Some(body)) = (stored, subject, body) {
         if !subject.trim().is_empty() && !body.trim().is_empty() && (subject != stored.subject || body != stored.body) {
             let mode = if stored.mode.contains("edited") { stored.mode } else { format!("{}, edited", stored.mode) };
-            let edit = Draft { founder_id: id.clone(), subject, body, claims: Vec::new(), mode, updated_at: String::new() };
+            let edit = Draft { founder_id: id.to_string(), subject, body, claims: Vec::new(), mode, updated_at: String::new() };
             let _ = app.store.lock().unwrap().save_version(&edit);
         }
     }
+}
+
+pub async fn generate(State(app): State<Shared>, Path(id): Path<String>, Form(g): Form<GenForm>) -> Response {
+    keep_unsaved(&app, &id, g.subject, g.body);
     let (d, note, note_err) = match generate_one(&app, &id, g.mode == "model").await {
         Ok(d) => (d, String::new(), false),
         Err(e) => match app.store.lock().unwrap().draft(&id) {
@@ -1229,9 +1234,13 @@ pub async fn save_draft(State(app): State<Shared>, Path(id): Path<String>, Form(
 }
 
 /// Put an earlier version back. It is rebuilt like a save, so the fact check runs on it again.
-pub async fn restore_draft(State(app): State<Shared>, Path((id, vid)): Path<(String, String)>) -> Response {
+/// The body may carry the editor's unsaved subject and body; it is read raw (like bulk_draft) so a
+/// POST with no form body still works.
+pub async fn restore_draft(State(app): State<Shared>, Path((id, vid)): Path<(String, String)>, form: String) -> Response {
     let ver = vid.parse::<i64>().ok().and_then(|n| app.store.lock().unwrap().version(n));
     let Some(ver) = ver.filter(|v| v.founder_id == id) else { return err("That version is not available.") };
+    let field = |k: &str| form.split('&').find_map(|kv| kv.strip_prefix(k).and_then(|v| v.strip_prefix('='))).map(percent_decode);
+    keep_unsaved(&app, &id, field("subject"), field("body"));
     let (matches, p, facts) = ranked(&app);
     let Some(m) = matches.into_iter().find(|m| m.founder.founder_id == id) else { return err("No such founder.") };
     let (at, iso) = version_time(&ver.created_at);
@@ -1852,7 +1861,7 @@ mod tests {
     }
 
     async fn restore_status(app: &Arc<App>, id: &str, vid: &str) -> (StatusCode, String) {
-        let res = restore_draft(State(app.clone()), Path((id.to_string(), vid.to_string()))).await;
+        let res = restore_draft(State(app.clone()), Path((id.to_string(), vid.to_string())), String::new()).await;
         let status = res.status();
         let body = axum::body::to_bytes(res.into_body(), 1 << 20).await.unwrap();
         (status, String::from_utf8_lossy(&body).into_owned())
