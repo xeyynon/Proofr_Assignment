@@ -886,11 +886,28 @@ pub struct DraftView {
     pub backed: usize,
     /// Earlier texts of this draft, newest first, each with a Restore button.
     pub versions: Vec<VersionRow>,
+    /// Fact-check rows with numbered citations, and the cited URLs in number order (each once).
+    pub claim_rows: Vec<draft::ClaimRow>,
+    pub sources: Vec<String>,
+    /// Shared facts (you and this founder) the draft uses, split into rare and common, and the
+    /// pool size. `depth_known` is false when the founder is not in the ranked pool.
+    pub depth_known: bool,
+    pub shared_used: usize,
+    pub shared_rare: usize,
+    pub shared_common: usize,
+    /// How many facts you and this founder share at all (the draft may use fewer).
+    pub shared_total: usize,
+    pub pool_size: usize,
+    /// wa.me link with the saved draft as text and no phone number.
+    pub whatsapp: String,
 }
 
 /// Plain-words reminders for one draft: an unfilled name, a repeat send, a co-founder already
-/// contacted. Built only from stored data. `contacted` is (founder_id, stage, updated_at).
-pub fn presend_checks(body: &str, founder_id: &str, company_id: &str, pool: &Pool, contacted: &[(String, String, String)]) -> Vec<String> {
+/// contacted, then deliverability reminders (draft::deliverability). Built only from stored data.
+/// `contacted` is (founder_id, stage, updated_at); `own` is the user's own fact text, so an
+/// acronym they wrote (and the pool's, e.g. BITS) is not called shouting.
+pub fn presend_checks(d: &Draft, company_id: &str, pool: &Pool, contacted: &[(String, String, String)], own: &[String]) -> Vec<String> {
+    let (body, founder_id) = (d.body.as_str(), d.founder_id.as_str());
     let mut out = Vec::new();
     if body.contains("[your name]") {
         out.push("The sign-off still says [your name]. Add your name on Background, or edit it here.".to_string());
@@ -905,6 +922,12 @@ pub fn presend_checks(body: &str, founder_id: &str, company_id: &str, pool: &Poo
             out.push(format!("You already contacted {}, at the same company ({stage}). Founders compare notes, so say why you're writing to both.", f.name));
         }
     }
+    let first_email = !d.mode.starts_with("follow-up") && !contacted.iter().any(|(id, st, _)| id == founder_id && reached(st));
+    let mut known: Vec<&str> = own.iter().map(String::as_str).collect();
+    known.extend(pool.facts.iter().map(|f| f.value.as_str()));
+    known.extend(pool.companies.iter().flat_map(|c| [c.name.as_str(), c.one_liner.as_str(), c.sector.as_str()]));
+    known.extend(pool.founders.iter().map(|f| f.name.as_str()));
+    out.extend(draft::deliverability(&d.subject, body, first_email, &known.join(" ")));
     out
 }
 
@@ -991,17 +1014,19 @@ fn draft_view(app: &App, d: Draft) -> DraftView {
     };
     let versions = version_rows(versions, &d);
     // ranked() takes its own short store lock; nothing is held here.
-    let subject_options = ranked(app)
-        .0
-        .into_iter()
-        .find(|m| m.founder.founder_id == d.founder_id)
-        .map(|m| draft::subject_options(&m, &d.subject))
-        .unwrap_or_default();
+    let (matches, profile, user_facts) = ranked(app);
+    let m = matches.into_iter().find(|m| m.founder.founder_id == d.founder_id);
+    let subject_options = m.as_ref().map(|m| draft::subject_options(m, &d.subject)).unwrap_or_default();
+    let depth = m.as_ref().map(|m| draft::shared_used(m, &d.subject, &d.body));
+    let shared_total = m.as_ref().map(|m| m.shared.len()).unwrap_or(0);
+    let (claim_rows, sources) = draft::cite_rows(&d.claims);
+    let whatsapp = draft::whatsapp_href(&d.subject, &d.body);
+    let own: Vec<String> = user_facts.into_iter().map(|f| f.value).chain([profile.headline, profile.name]).collect();
     let (words, questions, subject_words) =
         (d.body.split_whitespace().count(), d.body.matches('?').count(), d.subject.split_whitespace().count());
     let checkable = d.claims.iter().filter(|c| !(c.supported && c.basis.is_empty())).count();
     let backed = d.claims.iter().filter(|c| c.supported && !c.basis.is_empty()).count();
-    let checks = presend_checks(&d.body, &d.founder_id, f.map(|f| f.company_id.as_str()).unwrap_or(""), &app.pool, &contacted);
+    let checks = presend_checks(&d, f.map(|f| f.company_id.as_str()).unwrap_or(""), &app.pool, &contacted, &own);
     let (cv_name, cv_kb) = cv.map(|m| (m.filename, kb(m.size))).unwrap_or_default();
     let to = email.map(|e| e.address.clone()).unwrap_or_default();
     let flagged = d.claims.iter().filter(|c| !c.supported).count();
@@ -1031,6 +1056,15 @@ fn draft_view(app: &App, d: Draft) -> DraftView {
         backed,
         d,
         versions,
+        claim_rows,
+        sources,
+        depth_known: depth.is_some(),
+        shared_used: depth.map(|x| x.0).unwrap_or(0),
+        shared_rare: depth.map(|x| x.1).unwrap_or(0),
+        shared_common: depth.map(|x| x.0 - x.1).unwrap_or(0),
+        shared_total,
+        pool_size: app.pool.n_founders(),
+        whatsapp,
     }
 }
 
@@ -1843,18 +1877,36 @@ mod tests {
         assert_eq!(percent_decode("%a\u{e9}"), "%a\u{e9}");
     }
 
+    fn draft_of(subject: &str, body: &str, mode: &str) -> Draft {
+        Draft { founder_id: "f1".into(), subject: subject.into(), body: body.into(), claims: vec![], mode: mode.into(), updated_at: String::new() }
+    }
+
     #[test]
     fn presend_checks_name_placeholder_and_repeat_send() {
         let pool = Pool::default();
-        assert!(presend_checks("Hi,\n\nBest,\nAsha", "f1", "c1", &pool, &[]).is_empty());
-        let c = presend_checks("Best,\n[your name]", "f1", "c1", &pool, &[]);
+        let t = |b: &str| draft_of("Hello", b, "template");
+        assert!(presend_checks(&t("Hi,\n\nBest,\nAsha"), "c1", &pool, &[], &[]).is_empty());
+        let c = presend_checks(&t("Best,\n[your name]"), "c1", &pool, &[], &[]);
         assert_eq!(c.len(), 1);
         assert!(c[0].contains("[your name]"));
         let sent = vec![("f1".to_string(), "Sent".to_string(), "2026-12-07 10:00:00".to_string())];
-        let c = presend_checks("Best,\nAsha", "f1", "c1", &pool, &sent);
+        let c = presend_checks(&t("Best,\nAsha"), "c1", &pool, &sent, &[]);
         assert_eq!(c, vec!["Already marked Sent (2026-12-07). Sending again sends another email.".to_string()]);
         let drafted = vec![("f1".to_string(), "Drafted".to_string(), "2026-12-07".to_string())];
-        assert!(presend_checks("Best,\nAsha", "f1", "c1", &pool, &drafted).is_empty());
+        assert!(presend_checks(&t("Best,\nAsha"), "c1", &pool, &drafted, &[]).is_empty());
+    }
+
+    #[test]
+    fn presend_checks_add_deliverability_reminders() {
+        let pool = Pool::default();
+        let c = presend_checks(&draft_of("Re: HELLO!!", "Hi,\n\nBest,\nAsha", "template"), "c1", &pool, &[], &[]);
+        assert_eq!(c.len(), 3, "{c:?}");
+        assert!(c.iter().all(|m| m.contains("may")), "{c:?}");
+        // The app's own follow-up replies on the thread, so "Re:" is expected there.
+        let f = presend_checks(&draft_of("Re: Hello", "Hi", "follow-up template"), "c1", &pool, &[], &[]);
+        assert!(f.is_empty(), "{f:?}");
+        // An acronym from the user's own facts is not shouting.
+        assert!(presend_checks(&draft_of("Hello", "I worked at NPCI.", "template"), "c1", &pool, &[], &["NPCI".to_string()]).is_empty());
     }
 
     #[test]

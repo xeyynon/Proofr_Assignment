@@ -183,36 +183,51 @@ fn word(fact_type: &str) -> &str {
     }
 }
 
-/// Everything the email is allowed to state, as (label, value) pairs.
-pub fn allowed_facts(m: &Match, profile: &Profile, user_facts: &[UserFact], pool: &Pool) -> Vec<(String, String)> {
+/// Everything the email is allowed to state, as (label, value, source URL). The URL is the
+/// stored source of a pool fact; the user's own facts (CV, answers, Background) have none.
+pub fn allowed_facts(m: &Match, profile: &Profile, user_facts: &[UserFact], pool: &Pool) -> Vec<(String, String, String)> {
+    let fu = &m.founder.source_url;
+    let cu = &m.company.source_url;
     let mut f = vec![
-        ("founder name".to_string(), m.founder.name.clone()),
-        ("founder role".to_string(), m.founder.role.clone()),
-        ("company".to_string(), m.company.name.clone()),
-        ("company one-liner".to_string(), m.company.one_liner.clone()),
-        ("company sector".to_string(), m.company.sector.clone()),
-        ("company city".to_string(), m.company.hq_city.clone()),
-        ("your name".to_string(), profile.name.clone()),
-        ("your headline".to_string(), profile.headline.clone()),
-        ("your ask".to_string(), profile.ask.clone()),
+        ("founder name".to_string(), m.founder.name.clone(), fu.clone()),
+        ("founder role".to_string(), m.founder.role.clone(), fu.clone()),
+        ("company".to_string(), m.company.name.clone(), cu.clone()),
+        ("company one-liner".to_string(), m.company.one_liner.clone(), cu.clone()),
+        ("company sector".to_string(), m.company.sector.clone(), cu.clone()),
+        ("company city".to_string(), m.company.hq_city.clone(), cu.clone()),
+        ("your name".to_string(), profile.name.clone(), String::new()),
+        ("your headline".to_string(), profile.headline.clone(), String::new()),
+        ("your ask".to_string(), profile.ask.clone(), String::new()),
     ];
     for s in &m.shared {
-        f.push((format!("shared {}", word(&s.category)), s.value.clone()));
+        f.push((format!("shared {}", word(&s.category)), s.value.clone(), s.source_url.clone()));
     }
     for s in &m.skills_met {
-        f.push(("your skill the company needs".into(), s.clone()));
+        f.push(("your skill the company needs".into(), s.clone(), String::new()));
     }
     for uf in user_facts {
-        f.push((format!("your {}", word(&uf.fact_type)), uf.value.clone()));
+        f.push((format!("your {}", word(&uf.fact_type)), uf.value.clone(), String::new()));
     }
     for ff in pool.founder_facts(&m.founder.founder_id) {
-        f.push((format!("founder's {}", word(&ff.fact_type)), ff.value.clone()));
+        f.push((format!("founder's {}", word(&ff.fact_type)), ff.value.clone(), ff.source_url.clone()));
     }
     for cf in pool.company_facts(&m.company.company_id) {
-        f.push((format!("company {}", word(&cf.fact_type)), cf.value.clone()));
+        f.push((format!("company {}", word(&cf.fact_type)), cf.value.clone(), cf.source_url.clone()));
     }
-    f.retain(|(_, v)| !v.trim().is_empty());
+    f.retain(|(_, v, _)| !v.trim().is_empty());
     f
+}
+
+/// True when the claim rests on something the user told us (CV, answers, Background): those
+/// facts have no URL, so the margin says "from your CV/answers" instead of a citation.
+pub fn uses_own_facts(c: &Claim) -> bool {
+    c.basis.iter().any(|b| b.starts_with("your ") || b.starts_with("shared "))
+}
+
+/// Only web links are shown as citations.
+fn is_web_url(u: &str) -> bool {
+    let u = u.trim();
+    u.starts_with("https://") || u.starts_with("http://")
 }
 
 fn sentences(body: &str) -> Vec<String> {
@@ -238,10 +253,10 @@ fn sentences(body: &str) -> Vec<String> {
 /// Check each sentence: every specific word (a capitalised word that is not the first word,
 /// any number, or any word not in a small common-word list that is also capitalised) must appear
 /// in an allowed fact. Greetings and sign-offs pass.
-pub fn check(subject: &str, body: &str, allowed: &[(String, String)]) -> Vec<Claim> {
+pub fn check(subject: &str, body: &str, allowed: &[(String, String, String)]) -> Vec<Claim> {
     let vocab: HashSet<String> = allowed
         .iter()
-        .flat_map(|(_, v)| norm(v).split(' ').map(str::to_string).collect::<Vec<_>>())
+        .flat_map(|(_, v, _)| norm(v).split(' ').map(str::to_string).collect::<Vec<_>>())
         .filter(|w| !w.is_empty())
         .collect();
     let stop: HashSet<&str> = STOPWORDS.iter().copied().collect();
@@ -267,16 +282,24 @@ pub fn check(subject: &str, body: &str, allowed: &[(String, String)]) -> Vec<Cla
             }
         }
         let n = norm(&s);
-        let basis: Vec<String> = allowed
+        // The same (up to 3) facts give both the readable basis and the source URLs.
+        let backing: Vec<&(String, String, String)> = allowed
             .iter()
-            .filter(|(_, v)| {
+            .filter(|(_, v, _)| {
                 let vn = norm(v);
                 vn.len() >= 3 && crate::text::contains_phrase(&n, &vn)
             })
-            .map(|(k, v)| format!("{k}: {v}"))
             .take(3)
             .collect();
-        claims.push(Claim { text: s, supported: unsupported.is_empty(), basis, unsupported });
+        let basis: Vec<String> = backing.iter().map(|(k, v, _)| format!("{k}: {v}")).collect();
+        let mut sources: Vec<String> = Vec::new();
+        for (_, _, u) in &backing {
+            let u = u.trim();
+            if is_web_url(u) && !sources.iter().any(|x| x == u) {
+                sources.push(u.to_string());
+            }
+        }
+        claims.push(Claim { text: s, supported: unsupported.is_empty(), basis, unsupported, sources });
     }
     claims
 }
@@ -297,7 +320,7 @@ pub fn build(m: &Match, profile: &Profile, user_facts: &[UserFact], pool: &Pool,
 /// Model drafter with one verify-and-rewrite round, falling back to the template.
 pub async fn with_model(m: &Match, profile: &Profile, user_facts: &[UserFact], pool: &Pool, llm: &Llm) -> Draft {
     let allowed = allowed_facts(m, profile, user_facts, pool);
-    let facts_text = allowed.iter().map(|(k, v)| format!("- {k}: {v}")).collect::<Vec<_>>().join("\n");
+    let facts_text = allowed.iter().map(|(k, v, _)| format!("- {k}: {v}")).collect::<Vec<_>>().join("\n");
     let (t_subject, t_body) = template(m, profile, pool);
     let schema = json!({
         "type": "object",
@@ -340,17 +363,244 @@ pub async fn with_model(m: &Match, profile: &Profile, user_facts: &[UserFact], p
     Draft { founder_id: m.founder.founder_id.clone(), subject, body, claims, mode: format!("model ({})", llm.model), updated_at: String::new() }
 }
 
+/// One fact-check row: the claim, its numbered citations (number, URL), whether it also rests on
+/// the user's own facts, and whether it is the subject line (claims[0]) rather than a body sentence.
+pub struct ClaimRow {
+    pub c: Claim,
+    pub cites: Vec<(usize, String)>,
+    pub own: bool,
+    pub subject: bool,
+}
+
+/// Numbers every stored source URL of the backed claims in order of first use (each URL once) and
+/// returns the rows plus the numbered URL list for the "Sources" list. Flagged claims get no
+/// citation, so a link never makes an unbacked sentence look backed.
+pub fn cite_rows(claims: &[Claim]) -> (Vec<ClaimRow>, Vec<String>) {
+    let mut urls: Vec<String> = Vec::new();
+    let rows = claims
+        .iter()
+        .enumerate()
+        .map(|(i, c)| {
+            let backed = c.supported && !c.basis.is_empty();
+            let mut cites = Vec::new();
+            if backed {
+                for u in c.sources.iter().map(|u| u.trim()).filter(|u| is_web_url(u)) {
+                    let n = match urls.iter().position(|x| x == u) {
+                        Some(p) => p + 1,
+                        None => {
+                            urls.push(u.to_string());
+                            urls.len()
+                        }
+                    };
+                    if !cites.iter().any(|(k, _)| *k == n) {
+                        cites.push((n, u.to_string()));
+                    }
+                }
+            }
+            ClaimRow { c: c.clone(), cites, own: backed && uses_own_facts(c), subject: i == 0 }
+        })
+        .collect();
+    (rows, urls)
+}
+
+/// A shared fact is "rare" when this many founders or fewer in the pool hold it.
+pub const RARE_MAX: usize = 3;
+
+/// How many of the facts the user and this founder share the draft actually uses, and how many
+/// of those are rare (held by RARE_MAX founders or fewer). Counts only, never a score.
+pub fn shared_used(m: &Match, subject: &str, body: &str) -> (usize, usize) {
+    let text = norm(&format!("{subject} {body}"));
+    let used: Vec<_> = m.shared.iter().filter(|s| crate::text::contains_phrase(&text, &norm(&s.value))).collect();
+    (used.len(), used.iter().filter(|s| s.n <= RARE_MAX).count())
+}
+
+/// Link that opens WhatsApp with the draft as the message and no recipient, so the user picks
+/// who reads it.
+pub fn whatsapp_href(subject: &str, body: &str) -> String {
+    // Browsers submit textarea lines as CRLF; WhatsApp only needs LF.
+    let body = body.replace("\r\n", "\n");
+    let text = format!("Can you read this cold email before I send it?\n\nSubject: {}\n\n{}", subject.trim(), body.trim());
+    format!("https://wa.me/?text={}", crate::mail::urlencode(&text))
+}
+
+/// Display-only reminders about things that may get a cold email filtered or read badly.
+/// `first_email` is false for follow-ups and repeat sends. `known` is stored fact text: an
+/// all-caps word found there (BITS, UPSC) is a name, not shouting. Never a score.
+pub fn deliverability(subject: &str, body: &str, first_email: bool, known: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let subj = subject.trim();
+    if subj.is_empty() {
+        out.push("The subject is empty. An email without one may be skipped or filtered as spam.".to_string());
+    }
+    let lower = subj.to_lowercase();
+    if first_email {
+        if let Some(prefix) = ["re:", "fwd:", "fw:"].iter().find(|p| lower.starts_with(**p)) {
+            out.push(format!(
+                "The subject starts with \"{}\" on a first email. That can read as misleading and may be filtered.",
+                &subj[..prefix.len()]
+            ));
+        }
+    }
+    let known: HashSet<&str> = known.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    let mut shouty: Vec<&str> = Vec::new();
+    for t in [subj, body] {
+        for w in t.split(|c: char| !c.is_alphanumeric()) {
+            let is_caps = w.chars().count() > 3 && w.chars().all(|c| c.is_alphabetic() && c.is_uppercase());
+            if is_caps && !known.contains(w) && !shouty.contains(&w) {
+                shouty.push(w);
+            }
+        }
+    }
+    if !shouty.is_empty() {
+        let shown: Vec<&str> = shouty.iter().take(3).copied().collect();
+        let more = if shouty.len() > 3 { format!(" and {} more", shouty.len() - 3) } else { String::new() };
+        out.push(format!("{}{more} in capitals may read as shouting and may trip spam filters.", shown.join(", ")));
+    }
+    let bangs = subj.matches('!').count() + body.matches('!').count();
+    if bangs > 1 || subj.contains("!!") || body.contains("!!") {
+        out.push("More than one \"!\" may read as pushy and may trip spam filters.".to_string());
+    }
+    let links = body
+        .split_whitespace()
+        .map(|w| w.trim_start_matches(|c: char| !c.is_alphanumeric()).to_lowercase())
+        .filter(|w| w.starts_with("http://") || w.starts_with("https://") || w.starts_with("www."))
+        .count();
+    if links > 2 {
+        out.push(format!("The email has {links} links. More than 2 in a cold email may get it filtered as spam."));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
-    use super::check;
+    use super::*;
+    use crate::store::Profile;
+    use std::path::Path;
 
-    fn allowed() -> Vec<(String, String)> {
+    fn allowed() -> Vec<(String, String, String)> {
         vec![
-            ("company".into(), "Coupl".into()),
-            ("founder name".into(), "Kushagra Manglik".into()),
-            ("shared past_company".into(), "IBM Research".into()),
-            ("your name".into(), "Asha Test".into()),
+            ("company".into(), "Coupl".into(), "https://coupl.example/about".into()),
+            ("founder name".into(), "Kushagra Manglik".into(), "https://coupl.example/team".into()),
+            ("shared past_company".into(), "IBM Research".into(), "https://coupl.example/team".into()),
+            ("your name".into(), "Asha Test".into(), String::new()),
         ]
+    }
+
+    #[test]
+    fn backed_claims_carry_their_stored_urls_and_user_facts_have_none() {
+        let c = check("Hello", "We have both worked at IBM Research.\n\nBest,\nAsha Test", &allowed());
+        let ibm = c.iter().find(|c| c.text.contains("IBM")).unwrap();
+        assert_eq!(ibm.sources, vec!["https://coupl.example/team".to_string()]);
+        assert!(uses_own_facts(ibm), "a shared fact also rests on the user's side");
+        let sig = c.iter().find(|c| c.text == "Asha Test").unwrap();
+        assert!(sig.sources.is_empty());
+        assert!(uses_own_facts(sig));
+    }
+
+    #[test]
+    fn old_claim_rows_without_sources_still_load() {
+        let old = r#"[{"text":"We both studied at BITS.","supported":true,"basis":["shared school: BITS"],"unsupported":[]}]"#;
+        let c: Vec<Claim> = serde_json::from_str(old).unwrap();
+        assert_eq!(c.len(), 1);
+        assert!(c[0].sources.is_empty());
+    }
+
+    #[test]
+    fn cite_rows_number_each_url_once_and_skip_flagged_claims() {
+        let mk = |text: &str, supported: bool, sources: &[&str]| Claim {
+            text: text.into(),
+            supported,
+            basis: vec!["company: Coupl".into()],
+            unsupported: vec![],
+            sources: sources.iter().map(|s| s.to_string()).collect(),
+        };
+        let claims = vec![
+            mk("Subject", true, &["https://a.example"]),
+            mk("One.", true, &["https://b.example", "https://a.example"]),
+            mk("Two.", false, &["https://c.example"]),
+            mk("Three.", true, &["javascript:alert(1)"]),
+        ];
+        let (rows, urls) = cite_rows(&claims);
+        assert_eq!(urls, vec!["https://a.example".to_string(), "https://b.example".to_string()]);
+        assert_eq!(rows[1].cites, vec![(2, "https://b.example".to_string()), (1, "https://a.example".to_string())]);
+        assert!(rows[2].cites.is_empty());
+        assert!(rows[3].cites.is_empty());
+        assert!(rows[0].subject && !rows[1].subject);
+    }
+
+    fn bits_match() -> (Match, Profile, Pool) {
+        let pool = Pool::load(Path::new("data")).unwrap();
+        let profile = Profile { name: "Asha Test".into(), headline: "a backend engineer".into(), ..Default::default() };
+        let facts = vec![UserFact { id: 1, fact_type: "school".into(), value: "BITS".into(), source: "cv".into() }];
+        let m = crate::rank::rank(&pool, &profile, &facts)
+            .into_iter()
+            .find(|m| m.founder.founder_id == "yenmo--ashutosh-purohit")
+            .unwrap();
+        (m, profile, pool)
+    }
+
+    #[test]
+    fn template_draft_has_cites_depth_and_no_lint() {
+        let (m, profile, pool) = bits_match();
+        let (subject, body) = template(&m, &profile, &pool);
+        assert!(format!("{subject} {body}").contains("BITS"), "{subject} {body}");
+        let d = build(&m, &profile, &[UserFact { id: 1, fact_type: "school".into(), value: "BITS".into(), source: "cv".into() }], &pool, subject.clone(), body.clone(), "template");
+        let (rows, urls) = cite_rows(&d.claims);
+        assert!(!urls.is_empty());
+        assert!(urls.iter().all(|u| pool.facts.iter().any(|f| &f.source_url == u) || pool.founders.iter().any(|f| &f.source_url == u) || pool.companies.iter().any(|c| &c.source_url == u)));
+        assert!(rows.iter().any(|r| !r.cites.is_empty()));
+        let (used, rare) = shared_used(&m, &subject, &body);
+        assert_eq!(used, 1);
+        let n = m.shared.iter().find(|s| s.value == "BITS").unwrap().n;
+        assert_eq!(rare, usize::from(n <= RARE_MAX));
+        let known: String = pool.facts.iter().map(|f| f.value.as_str()).chain(pool.companies.iter().map(|c| c.name.as_str())).collect::<Vec<_>>().join(" ");
+        assert!(deliverability(&subject, &body, true, &known).is_empty(), "{:?}", deliverability(&subject, &body, true, &known));
+    }
+
+    #[test]
+    fn lint_flags_empty_subject() {
+        let l = deliverability("  ", "Hi", true, "");
+        assert_eq!(l.len(), 1);
+        assert!(l[0].contains("subject is empty") && l[0].contains("may"));
+    }
+
+    #[test]
+    fn lint_flags_re_and_fwd_on_a_first_email_only() {
+        assert!(deliverability("Re: Clueso", "Hi", true, "")[0].contains("\"Re:\""));
+        assert!(deliverability("Fwd: Clueso", "Hi", true, "")[0].contains("\"Fwd:\""));
+        assert!(deliverability("Re: Clueso", "Hi", false, "").is_empty(), "follow-ups reply on the thread");
+        assert!(deliverability("Regarding Clueso", "Hi", true, "").is_empty());
+    }
+
+    #[test]
+    fn lint_flags_long_all_caps_but_not_stored_acronyms() {
+        let l = deliverability("HELLO there", "This is URGENT. I studied at BITS and IIT, worked at IBM.", true, "BITS IIT Madras");
+        assert_eq!(l.len(), 1, "{l:?}");
+        assert!(l[0].starts_with("HELLO, URGENT in capitals may"), "{l:?}");
+        assert!(deliverability("Hi", "We use SaaS at IBM and YC.", true, "").is_empty());
+    }
+
+    #[test]
+    fn lint_flags_more_than_one_exclamation() {
+        assert_eq!(deliverability("Hi!!", "Body", true, "").len(), 1);
+        assert_eq!(deliverability("Hi!", "Thanks!", true, "").len(), 1);
+        assert!(deliverability("Hi", "Thanks!", true, "").is_empty());
+    }
+
+    #[test]
+    fn lint_flags_more_than_two_links() {
+        let body = "See https://a.example, (https://b.example) and www.c.example.";
+        let l = deliverability("Hi", body, true, "");
+        assert_eq!(l, vec!["The email has 3 links. More than 2 in a cold email may get it filtered as spam.".to_string()]);
+        assert!(deliverability("Hi", "https://a.example https://b.example", true, "").is_empty());
+    }
+
+    #[test]
+    fn whatsapp_link_has_no_number_and_encodes_the_draft() {
+        let h = whatsapp_href("Fellow BITS alum", "Hi Ashutosh,\r\n\r\nA & B?");
+        assert!(h.starts_with("https://wa.me/?text=Can%20you%20read"));
+        assert!(h.contains("%0A%0ASubject%3A%20Fellow%20BITS%20alum%0A%0AHi%20Ashutosh%2C%0A%0AA%20%26%20B%3F"), "{h}");
+        assert!(!h.contains(' ') && !h.contains('&') && !h.contains('\n'));
     }
 
     #[test]
