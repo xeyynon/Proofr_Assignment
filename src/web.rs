@@ -362,6 +362,16 @@ Interests: making games, chess, trail running";
 pub async fn load_sample(State(app): State<Shared>) -> Response {
     {
         let s = app.store.lock().unwrap();
+        // Never wipe real work to load the sample: refuse if anything of the user's exists
+        // (drafts, tracking, facts or a stored CV file). Reported by the UI/UX session, 2026-12-07.
+        let has_work = !s.drafts().is_empty() || !s.outreach_all().is_empty() || !s.facts().is_empty() || s.cv_file_meta().is_some();
+        if has_work && !s.is_sample() {
+            drop(s);
+            return Redirect::to(
+                "/background?msg=The+sample+profile+would+replace+your+own+drafts%2C+tracking+and+CV%2C+so+it+was+not+loaded.+Use+%22Delete+my+data%22+first+if+you+really+want+it.",
+            )
+            .into_response();
+        }
         let _ = s.delete_all();
         let _ = s.set_sample(true);
     }
