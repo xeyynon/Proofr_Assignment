@@ -2,7 +2,7 @@
 
 use crate::pool::{EmailCandidate, Fact, Pool};
 use crate::rank::{rank, Match};
-use crate::store::{Claim, Draft, Outreach, Profile, Store, UserFact, STAGES};
+use crate::store::{Claim, Draft, DraftVersion, Outreach, Profile, Store, UserFact, STAGES};
 use crate::{draft, extract, llm::Llm, mail};
 use askama::Template;
 use axum::extract::{Multipart, Path, Query, State};
@@ -879,6 +879,8 @@ pub struct DraftView {
     /// Sentences that make a checkable claim (greetings and sign-offs excluded), and how many are backed.
     pub checkable: usize,
     pub backed: usize,
+    /// Earlier texts of this draft, newest first, each with a Restore button.
+    pub versions: Vec<VersionRow>,
 }
 
 /// Plain-words reminders for one draft: an unfilled name, a repeat send, a co-founder already
@@ -924,16 +926,65 @@ struct DraftPartial {
     note_err: bool,
 }
 
+/// One line in the Versions list.
+pub struct VersionRow {
+    pub id: i64,
+    /// "Template", "Your edit", "Model" or "Follow-up", from the version's mode.
+    pub kind: &'static str,
+    /// Stored UTC time ("14:02 UTC", with the date when not today) and its ISO form for the browser.
+    pub at: String,
+    pub iso: String,
+    /// The newest version with the same subject and body as the draft shown.
+    pub current: bool,
+}
+
+fn version_kind(mode: &str) -> &'static str {
+    if mode.contains("edited") {
+        "Your edit"
+    } else if mode.starts_with("model") {
+        "Model"
+    } else if mode.starts_with("follow-up") {
+        "Follow-up"
+    } else {
+        "Template"
+    }
+}
+
+/// "2026-12-07 14:02 UTC" -> ("14:02 UTC" today, else the full text; "2026-12-07T14:02Z").
+fn version_time(at: &str) -> (String, String) {
+    match at.strip_suffix(" UTC").filter(|t| t.len() == 16 && t.is_ascii()) {
+        Some(t) => {
+            let shown = if t[..10] == crate::store::today() { format!("{} UTC", &t[11..]) } else { at.to_string() };
+            (shown, format!("{}T{}Z", &t[..10], &t[11..]))
+        }
+        None => (at.to_string(), String::new()),
+    }
+}
+
+fn version_rows(versions: Vec<DraftVersion>, d: &Draft) -> Vec<VersionRow> {
+    let mut seen_current = false;
+    versions
+        .into_iter()
+        .map(|ver| {
+            let current = !seen_current && ver.subject == d.subject && ver.body == d.body;
+            seen_current |= current;
+            let (at, iso) = version_time(&ver.created_at);
+            VersionRow { id: ver.id, kind: version_kind(&ver.mode), at, iso, current }
+        })
+        .collect()
+}
+
 fn draft_view(app: &App, d: Draft) -> DraftView {
     let f = app.pool.founder(&d.founder_id);
     let c = f.and_then(|f| app.pool.company(&f.company_id));
     let email = app.pool.best_email(&d.founder_id);
-    let (store_email, stage, cv, attach, contacted) = {
+    let (store_email, stage, cv, attach, contacted, versions) = {
         let s = app.store.lock().unwrap();
         let contacted: Vec<(String, String, String)> =
             s.outreach_all().into_iter().map(|o| (o.founder_id, o.stage, o.updated_at)).collect();
-        (s.profile().email, s.outreach(&d.founder_id).map(|o| o.stage).unwrap_or_default(), s.cv_file_meta(), s.attach_cv(&d.founder_id), contacted)
+        (s.profile().email, s.outreach(&d.founder_id).map(|o| o.stage).unwrap_or_default(), s.cv_file_meta(), s.attach_cv(&d.founder_id), contacted, s.versions(&d.founder_id))
     };
+    let versions = version_rows(versions, &d);
     // ranked() takes its own short store lock; nothing is held here.
     let subject_options = ranked(app)
         .0
@@ -974,6 +1025,7 @@ fn draft_view(app: &App, d: Draft) -> DraftView {
         checkable,
         backed,
         d,
+        versions,
     }
 }
 
@@ -1015,6 +1067,11 @@ pub async fn review(State(app): State<Shared>, Query(q): Query<ReviewQuery>) -> 
 pub struct GenForm {
     #[serde(default)]
     mode: String,
+    /// The editor's current text, kept in Versions before the draft is replaced.
+    #[serde(default)]
+    subject: Option<String>,
+    #[serde(default)]
+    body: Option<String>,
 }
 
 /// Why a draft could not be written.
@@ -1073,6 +1130,15 @@ async fn generate_one(app: &App, founder_id: &str, use_model: bool) -> Result<Dr
 }
 
 pub async fn generate(State(app): State<Shared>, Path(id): Path<String>, Form(g): Form<GenForm>) -> Response {
+    // Unsaved edits in the editor go to Versions first, so a rewrite never loses them.
+    let stored = app.store.lock().unwrap().draft(&id);
+    if let (Some(stored), Some(subject), Some(body)) = (stored, g.subject, g.body) {
+        if !subject.trim().is_empty() && !body.trim().is_empty() && (subject != stored.subject || body != stored.body) {
+            let mode = if stored.mode.contains("edited") { stored.mode } else { format!("{}, edited", stored.mode) };
+            let edit = Draft { founder_id: id.clone(), subject, body, claims: Vec::new(), mode, updated_at: String::new() };
+            let _ = app.store.lock().unwrap().save_version(&edit);
+        }
+    }
     let (d, note, note_err) = match generate_one(&app, &id, g.mode == "model").await {
         Ok(d) => (d, String::new(), false),
         Err(e) => match app.store.lock().unwrap().draft(&id) {
@@ -1160,6 +1226,27 @@ pub async fn save_draft(State(app): State<Shared>, Path(id): Path<String>, Form(
     page(DraftPartial {
             v,
             model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: crate::google::can_send(&app), demo_mode: app.mailer.demo_mode, note: "Saved and re-checked.".into(), note_err: false })
+}
+
+/// Put an earlier version back. It is rebuilt like a save, so the fact check runs on it again.
+pub async fn restore_draft(State(app): State<Shared>, Path((id, vid)): Path<(String, String)>) -> Response {
+    let ver = vid.parse::<i64>().ok().and_then(|n| app.store.lock().unwrap().version(n));
+    let Some(ver) = ver.filter(|v| v.founder_id == id) else { return err("That version is not available.") };
+    let (matches, p, facts) = ranked(&app);
+    let Some(m) = matches.into_iter().find(|m| m.founder.founder_id == id) else { return err("No such founder.") };
+    let (at, iso) = version_time(&ver.created_at);
+    let d = draft::build(&m, &p, &facts, &app.pool, ver.subject, ver.body, &ver.mode);
+    let _ = app.store.lock().unwrap().save_draft(&d);
+    let d = app.store.lock().unwrap().draft(&id).unwrap_or(d);
+    let v = draft_view(&app, d);
+    let note = format!(
+        "Restored the version from <time datetime=\"{}\" data-utc>{}</time>. The fact check ran again.",
+        askama_escape(&iso),
+        askama_escape(&at)
+    );
+    page(DraftPartial {
+            v,
+            model_ok: app.llm.available().await, pro_plan: is_pro(&app), smtp_ready: crate::google::can_send(&app), demo_mode: app.mailer.demo_mode, note, note_err: false })
 }
 
 #[derive(Deserialize)]
@@ -1762,5 +1849,40 @@ mod tests {
         assert_eq!(drop_item("chess", "chess"), "");
         assert_eq!(drop_item("go; chess\ntrail running", "Go"), "chess, trail running");
         assert_eq!(drop_item("", "chess"), "");
+    }
+
+    async fn restore_status(app: &Arc<App>, id: &str, vid: &str) -> (StatusCode, String) {
+        let res = restore_draft(State(app.clone()), Path((id.to_string(), vid.to_string()))).await;
+        let status = res.status();
+        let body = axum::body::to_bytes(res.into_body(), 1 << 20).await.unwrap();
+        (status, String::from_utf8_lossy(&body).into_owned())
+    }
+
+    #[tokio::test]
+    async fn restore_refuses_unknown_and_other_founders_versions() {
+        let app = test_app();
+        let d = |f: &str| Draft { founder_id: f.into(), subject: "Hi".into(), body: "Text".into(), claims: Vec::new(), mode: "template".into(), updated_at: String::new() };
+        let other = {
+            let s = app.store.lock().unwrap();
+            s.save_draft(&d("a")).unwrap();
+            s.save_draft(&d("b")).unwrap();
+            s.versions("b")[0].id
+        };
+        for vid in ["999999", "abc", &other.to_string()] {
+            let (status, body) = restore_status(&app, "a", vid).await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{vid}");
+            assert!(body.contains("That version is not available."), "{vid}: {body}");
+        }
+    }
+
+    #[test]
+    fn version_rows_mark_only_the_newest_match_current() {
+        let v = |id: i64, body: &str, mode: &str| DraftVersion { id, founder_id: "a".into(), subject: "Hi".into(), body: body.into(), mode: mode.into(), created_at: "2026-12-07 14:02 UTC".into() };
+        let d = Draft { founder_id: "a".into(), subject: "Hi".into(), body: "one".into(), claims: Vec::new(), mode: "template".into(), updated_at: String::new() };
+        let rows = version_rows(vec![v(3, "one", "template"), v(2, "two", "template, edited"), v(1, "one", "model (x)")], &d);
+        assert_eq!(rows.iter().map(|r| r.current).collect::<Vec<_>>(), [true, false, false]);
+        assert_eq!(rows.iter().map(|r| r.kind).collect::<Vec<_>>(), ["Template", "Your edit", "Model"]);
+        assert_eq!(rows[0].iso, "2026-12-07T14:02Z");
+        assert!(rows[0].at.ends_with("14:02 UTC"));
     }
 }

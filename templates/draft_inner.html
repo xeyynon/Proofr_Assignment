@@ -41,8 +41,8 @@
   <div class="draft-actions">
       <div class="edit-group">
         <button class="btn" type="submit" form="letter-{{ v.d.founder_id }}">Save and check</button>
-        <button class="btn" type="button" hx-post="/drafts/{{ v.d.founder_id }}/generate" hx-vals='{"mode":"model"}' hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML" hx-indicator="#busy-{{ v.d.founder_id }}" hx-confirm="Replace this email with a model rewrite? Your edits to it will be lost." {% if !model_ok %}disabled title="No model is running, so only the fact template is available"{% endif %}>Rewrite with model{% if !pro %}<span class="pro-tag"><span class="sr-only"> (</span>needs a pass<span class="sr-only">)</span></span>{% endif %}</button>
-        <button class="btn quiet" type="button" hx-post="/drafts/{{ v.d.founder_id }}/generate" hx-vals='{"mode":"template"}' hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML" hx-confirm="Replace this email with a new draft from facts? Your edits to it will be lost.">Start over from facts</button>
+        <button class="btn" type="button" hx-post="/drafts/{{ v.d.founder_id }}/generate" hx-vals='{"mode":"model"}' hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML" hx-indicator="#busy-{{ v.d.founder_id }}" hx-include="#letter-{{ v.d.founder_id }}" {% if !model_ok %}disabled title="No model is running, so only the fact template is available"{% else %}title="Your current text is kept in Versions"{% endif %}>Rewrite with model{% if !pro %}<span class="pro-tag"><span class="sr-only"> (</span>needs a pass<span class="sr-only">)</span></span>{% endif %}</button>
+        <button class="btn quiet" type="button" hx-post="/drafts/{{ v.d.founder_id }}/generate" hx-vals='{"mode":"template"}' hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML" hx-include="#letter-{{ v.d.founder_id }}" title="Your current text is kept in Versions">Start over from facts</button>
       </div>
       {% if !model_ok %}<p class="caption-1">Rewrite with the model is off because no model is running here.</p>{% endif %}
   <form class="send-row" hx-post="/drafts/{{ v.d.founder_id }}/send" hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML" hx-include="#draft-{{ v.d.founder_id }} [name=subject], #draft-{{ v.d.founder_id }} [name=body]">
@@ -53,4 +53,5 @@
     <button class="btn primary" type="submit">{% if v.stage == "Sent" %}{% if smtp %}Send another test to me{% else %}Prepare another test email{% endif %}{% else %}{% if smtp %}Send test to me{% else %}Prepare test email to me{% endif %}{% endif %}</button>
   </form>
   </div>
+  {% include "versions.html" %}
 </div>

@@ -51,6 +51,20 @@ pub struct Draft {
     pub updated_at: String,
 }
 
+/// An earlier text of a founder's draft, kept so a rewrite or start-over can be undone.
+#[derive(Debug, Clone)]
+pub struct DraftVersion {
+    pub id: i64,
+    pub founder_id: String,
+    pub subject: String,
+    pub body: String,
+    pub mode: String,
+    pub created_at: String,
+}
+
+/// Versions kept per founder; older ones are pruned.
+pub const MAX_VERSIONS: i64 = 20;
+
 /// The stored CV file without its bytes.
 #[derive(Debug, Clone)]
 pub struct CvMeta {
@@ -152,7 +166,11 @@ impl Store {
              CREATE TABLE IF NOT EXISTS google_account (
                id INTEGER PRIMARY KEY CHECK (id = 1), email TEXT NOT NULL, access_token TEXT NOT NULL,
                refresh_token TEXT NOT NULL DEFAULT '', expires_at INTEGER NOT NULL DEFAULT 0,
-               scope TEXT NOT NULL DEFAULT '');",
+               scope TEXT NOT NULL DEFAULT '');
+             CREATE TABLE IF NOT EXISTS draft_versions (
+               id INTEGER PRIMARY KEY, founder_id TEXT NOT NULL, subject TEXT NOT NULL,
+               body TEXT NOT NULL, mode TEXT NOT NULL, created_at TEXT NOT NULL);
+             CREATE INDEX IF NOT EXISTS draft_versions_founder ON draft_versions (founder_id, id);",
         )?;
         // Per-draft choice to attach the stored CV; ignore the error when the column already exists.
         let _ = conn.execute("ALTER TABLE drafts ADD COLUMN attach_cv INTEGER NOT NULL DEFAULT 1", []);
@@ -359,7 +377,7 @@ impl Store {
     pub fn delete_all(&self) -> anyhow::Result<()> {
         self.conn.execute_batch(
             "DELETE FROM user_facts; DELETE FROM drafts; DELETE FROM outreach; DELETE FROM events;
-             DELETE FROM cv_file;
+             DELETE FROM cv_file; DELETE FROM draft_versions;
              UPDATE profile SET name='',email='',headline='',ask='',hometown='',time_on='',other='',
                sectors='',stages='',cities='',remote=0,cv_text='' WHERE id=1;",
         )?;
@@ -386,16 +404,69 @@ impl Store {
         st.query_map([], row_to_draft).unwrap().filter_map(Result::ok).collect()
     }
 
+    /// Saves the draft and keeps its text in Versions. Every save point (generate, rewrite, save,
+    /// send of edited text, follow-up) goes through here, so none can drop a version.
     pub fn save_draft(&self, d: &Draft) -> anyhow::Result<()> {
+        // A draft written before versions existed is kept before it is replaced (a no-op otherwise:
+        // it equals the latest version).
+        if let Some(old) = self.draft(&d.founder_id) {
+            self.save_version(&old)?;
+        }
         self.conn.execute(
             "INSERT INTO drafts (founder_id,subject,body,claims,mode,updated_at) VALUES (?1,?2,?3,?4,?5,?6)
              ON CONFLICT(founder_id) DO UPDATE SET subject=?2,body=?3,claims=?4,mode=?5,updated_at=?6",
             params![d.founder_id, d.subject, d.body, serde_json::to_string(&d.claims)?, d.mode, now()],
         )?;
+        self.save_version(d)?;
         if self.outreach(&d.founder_id).is_none() {
             self.set_stage(&d.founder_id, "Drafted")?;
         }
         Ok(())
+    }
+
+    /// Keeps this text as the founder's newest version, unless it equals the newest one already.
+    /// Keeps the newest `MAX_VERSIONS` per founder. Uses the draft's own time when it has one.
+    pub fn save_version(&self, d: &Draft) -> anyhow::Result<()> {
+        let latest = self.versions(&d.founder_id).into_iter().next();
+        if latest.is_some_and(|v| v.subject == d.subject && v.body == d.body) {
+            return Ok(());
+        }
+        let at = if d.updated_at.is_empty() { now() } else { d.updated_at.clone() };
+        self.conn.execute(
+            "INSERT INTO draft_versions (founder_id,subject,body,mode,created_at) VALUES (?1,?2,?3,?4,?5)",
+            params![d.founder_id, d.subject, d.body, d.mode, at],
+        )?;
+        // Order by id, not time: times have minute resolution.
+        self.conn.execute(
+            "DELETE FROM draft_versions WHERE founder_id=?1 AND id NOT IN
+               (SELECT id FROM draft_versions WHERE founder_id=?1 ORDER BY id DESC LIMIT ?2)",
+            params![d.founder_id, MAX_VERSIONS],
+        )?;
+        Ok(())
+    }
+
+    /// A founder's versions, newest first.
+    pub fn versions(&self, founder_id: &str) -> Vec<DraftVersion> {
+        let Ok(mut st) = self.conn.prepare(
+            "SELECT id,founder_id,subject,body,mode,created_at FROM draft_versions WHERE founder_id=?1 ORDER BY id DESC",
+        ) else {
+            return Vec::new();
+        };
+        st.query_map(params![founder_id], row_to_version)
+            .map(|rows| rows.filter_map(Result::ok).collect())
+            .unwrap_or_default()
+    }
+
+    pub fn version(&self, id: i64) -> Option<DraftVersion> {
+        self.conn
+            .query_row(
+                "SELECT id,founder_id,subject,body,mode,created_at FROM draft_versions WHERE id=?1",
+                params![id],
+                row_to_version,
+            )
+            .optional()
+            .ok()
+            .flatten()
     }
 
     /// Whether this draft's send should carry the stored CV. True when not set (the column default).
@@ -591,6 +662,17 @@ fn row_to_draft(r: &rusqlite::Row) -> rusqlite::Result<Draft> {
     })
 }
 
+fn row_to_version(r: &rusqlite::Row) -> rusqlite::Result<DraftVersion> {
+    Ok(DraftVersion {
+        id: r.get(0)?,
+        founder_id: r.get(1)?,
+        subject: r.get(2)?,
+        body: r.get(3)?,
+        mode: r.get(4)?,
+        created_at: r.get(5)?,
+    })
+}
+
 fn row_to_outreach(r: &rusqlite::Row) -> rusqlite::Result<Outreach> {
     Ok(Outreach {
         founder_id: r.get(0)?,
@@ -599,4 +681,82 @@ fn row_to_outreach(r: &rusqlite::Row) -> rusqlite::Result<Outreach> {
         follow_up: r.get(3)?,
         updated_at: r.get(4)?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn draft(founder: &str, body: &str, mode: &str) -> Draft {
+        Draft {
+            founder_id: founder.into(),
+            subject: "Hello".into(),
+            body: body.into(),
+            claims: Vec::new(),
+            mode: mode.into(),
+            updated_at: String::new(),
+        }
+    }
+
+    #[test]
+    fn an_unchanged_save_adds_no_version() {
+        let s = Store::open(":memory:").unwrap();
+        s.save_draft(&draft("a", "one", "template")).unwrap();
+        s.save_draft(&draft("a", "one", "template, edited")).unwrap();
+        assert_eq!(s.versions("a").len(), 1);
+        s.save_version(&draft("a", "one", "template")).unwrap();
+        assert_eq!(s.versions("a").len(), 1);
+        s.save_draft(&draft("a", "two", "template, edited")).unwrap();
+        assert_eq!(s.versions("a").len(), 2);
+    }
+
+    #[test]
+    fn versions_are_newest_first_and_per_founder() {
+        let s = Store::open(":memory:").unwrap();
+        for b in ["one", "two", "three"] {
+            s.save_draft(&draft("a", b, "template")).unwrap();
+        }
+        s.save_draft(&draft("b", "other", "template")).unwrap();
+        let bodies: Vec<String> = s.versions("a").into_iter().map(|v| v.body).collect();
+        assert_eq!(bodies, ["three", "two", "one"]);
+        let first = s.versions("a").pop().unwrap();
+        assert_eq!(s.version(first.id).unwrap().body, "one");
+        assert_eq!(s.versions("b").len(), 1);
+        assert!(s.version(999_999).is_none());
+    }
+
+    #[test]
+    fn versions_are_capped_per_founder() {
+        let s = Store::open(":memory:").unwrap();
+        for i in 0..(MAX_VERSIONS + 5) {
+            s.save_draft(&draft("a", &format!("text {i}"), "template")).unwrap();
+        }
+        s.save_draft(&draft("b", "other", "template")).unwrap();
+        let v = s.versions("a");
+        assert_eq!(v.len() as i64, MAX_VERSIONS);
+        assert_eq!(v[0].body, format!("text {}", MAX_VERSIONS + 4));
+        assert_eq!(v.last().unwrap().body, "text 5");
+        assert_eq!(s.versions("b").len(), 1, "pruning one founder leaves the others alone");
+    }
+
+    #[test]
+    fn a_draft_from_before_versions_is_kept_before_it_is_replaced() {
+        let s = Store::open(":memory:").unwrap();
+        s.save_draft(&draft("a", "old", "template")).unwrap();
+        s.conn.execute("DELETE FROM draft_versions", []).unwrap();
+        s.save_draft(&draft("a", "new", "model (x)")).unwrap();
+        let bodies: Vec<String> = s.versions("a").into_iter().map(|v| v.body).collect();
+        assert_eq!(bodies, ["new", "old"]);
+    }
+
+    #[test]
+    fn delete_all_clears_versions() {
+        let s = Store::open(":memory:").unwrap();
+        s.save_draft(&draft("a", "one", "template")).unwrap();
+        s.save_draft(&draft("a", "two", "template")).unwrap();
+        let id = s.versions("a")[0].id;
+        s.delete_all().unwrap();
+        assert!(s.versions("a").is_empty());
+        assert!(s.version(id).is_none());
+    }
 }

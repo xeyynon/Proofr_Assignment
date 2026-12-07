@@ -538,3 +538,13 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 .field-error[hidden] { display: none; }
 #cv-form [aria-invalid="true"] { border-color: var(--status-warn-ink); outline: 2px solid var(--status-warn-ink); outline-offset: 2px; }
 [aria-invalid="true"] { border-color: var(--status-warn-ink) !important; outline: 2px solid var(--status-warn-ink); outline-offset: 2px; }
+
+/* Draft versions: a quiet list under the actions; Restore puts an earlier text back. */
+.versions { margin-top: var(--s4); border-top: 1px solid var(--border-subtle); padding-top: var(--s3); }
+.versions summary { cursor: pointer; width: max-content; color: var(--text-secondary); font-weight: 600; padding: var(--s1) 0; }
+.versions ol { list-style: none; margin: var(--s2) 0 0; padding: 0; }
+.versions li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); padding: var(--s1) 0; border-bottom: 1px solid var(--border-subtle); }
+.versions li:last-child { border-bottom: 0; }
+.version-label { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.version-current { font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); padding: 2px var(--s3); }
+@media (pointer: coarse) { .versions summary { min-height: 44px; line-height: 44px; padding: 0; } }
