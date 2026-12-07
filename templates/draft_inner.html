@@ -1,20 +1,20 @@
 <div class="draft" id="draft-{{ v.d.founder_id }}">
   <div class="draft-head">
     <h2>To {{ v.founder_name }}, {{ v.company }}</h2>
-    <p class="meta">Their address: {% if v.to.is_empty() %}none found{% else %}<code>{{ v.to }}</code> ({{ v.to_status }}){% endif %}. Written by: {{ v.d.mode }}.{% if !v.stage.is_empty() %} Stage: {{ v.stage }}.{% endif %}</p>
+    <p class="meta">Their address: {% if v.to.is_empty() %}none found{% else %}<code>{{ v.to }}</code>. {{ v.to_status }}{% endif %} Written by: {{ v.d.mode }}.{% if !v.stage.is_empty() %} Stage: {{ v.stage }}.{% endif %}</p>
   </div>
   {% if !note.is_empty() %}<p class="notice" role="status">{{ note|safe }}</p>{% endif %}
+  <p class="notice htmx-indicator" id="busy-{{ v.d.founder_id }}" role="status">The local model is rewriting this email. On a laptop CPU this takes up to a minute.</p>
   <div class="draft-grid">
     <form class="letter" hx-post="/drafts/{{ v.d.founder_id }}/save" hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML">
       <label class="field">Subject <input name="subject" value="{{ v.d.subject }}"></label>
       <label class="field">Email <textarea name="body" rows="14">{{ v.d.body }}</textarea></label>
       <div class="row">
         <button class="btn" type="submit">Save and check again</button>
-        <button class="btn" type="button" hx-post="/drafts/{{ v.d.founder_id }}/generate" hx-vals='{"mode":"model"}' hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML" {% if !model_ok %}disabled title="No model is running, so only the fact template is available"{% endif %}>Rewrite with the model{% if !pro %}<span class="pro-tag">Pro</span>{% endif %}</button>
-        <button class="btn quiet" type="button" hx-post="/drafts/{{ v.d.founder_id }}/generate" hx-vals='{"mode":"template"}' hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML">Start again from facts</button>
+        <button class="btn" type="button" hx-post="/drafts/{{ v.d.founder_id }}/generate" hx-vals='{"mode":"model"}' hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML" hx-indicator="#busy-{{ v.d.founder_id }}" hx-confirm="Replace this email with a model rewrite? Your edits to it will be lost." {% if !model_ok %}disabled title="No model is running, so only the fact template is available"{% endif %}>Rewrite with the model{% if !pro %}<span class="pro-tag">Pro</span>{% endif %}</button>
+        <button class="btn quiet" type="button" hx-post="/drafts/{{ v.d.founder_id }}/generate" hx-vals='{"mode":"template"}' hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML" hx-confirm="Replace this email with a new draft from facts? Your edits to it will be lost.">Start again from facts</button>
       </div>
       {% if !model_ok %}<p class="caption-1">Rewrite with the model is off because no model is running here.</p>{% endif %}
-      <p class="caption-1 htmx-indicator">The local model is writing; this takes up to a minute on a CPU.</p>
     </form>
     <aside class="margin" aria-labelledby="fc-{{ v.d.founder_id }}">
       <h3 id="fc-{{ v.d.founder_id }}">Fact check</h3>
@@ -35,7 +35,7 @@
       </ol>
     </aside>
   </div>
-  <form class="send-row" hx-post="/drafts/{{ v.d.founder_id }}/send" hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML">
+  <form class="send-row" hx-post="/drafts/{{ v.d.founder_id }}/send" hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML" hx-include="#draft-{{ v.d.founder_id }} [name=subject], #draft-{{ v.d.founder_id }} [name=body]">
     <span class="caption-1">Sends to <strong>{% if v.sends_to.is_empty() %}nobody yet: add your email on Background{% else %}{{ v.sends_to }}{% endif %}</strong>{% if demo %}, never to the founder (demo mode){% endif %}</span>
     {% if v.flagged > 0 %}
     <label class="check"><input type="checkbox" name="confirm_flagged"> The flagged sentences are true</label>

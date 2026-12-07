@@ -250,6 +250,18 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 .track input, .track select { margin-top: 0; padding: var(--s1) var(--s2); }
 .meta.block { display: block; }
 
+/* Audit fixes 2026-12-07 */
+.alerts { display: none; margin: var(--s4) var(--s5) 0; padding: var(--s3) var(--s4); border-radius: var(--radius); background: var(--surface-card); color: var(--status-warn-ink); font-weight: 600; border: 1px solid var(--status-warn-ink); }
+.alerts.show { display: block; }
+.sample-banner { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; justify-content: space-between; margin: var(--s4) var(--s5) 0; padding: var(--s3) var(--s4); background: var(--surface-card); border-radius: var(--radius); }
+.sample-start { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; margin: 0 0 var(--s4); }
+.danger-zone { margin-top: var(--s6); }
+.danger-zone summary { cursor: pointer; color: var(--status-warn-ink); text-decoration: underline; width: max-content; }
+.danger-zone p { margin: var(--s2) 0; }
+.group-head { margin: var(--s6) 0 var(--s3); font-size: 1.05rem; }
+.stage-word { font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-left: var(--s2); }
+.notice.htmx-request { display: block; }
+
 /* Follow-ups */
 .track tr.is-due td { background: var(--surface-sunk); }
 .due { display: inline-flex; gap: var(--s1); align-items: center; margin-top: var(--s1); font-size: 0.85rem; font-weight: 650; color: var(--status-warn-ink); }

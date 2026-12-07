@@ -163,8 +163,10 @@ pub fn rank(pool: &Pool, profile: &Profile, facts: &[UserFact]) -> Vec<Match> {
         let sector_n = norm(&company.sector);
         let sector = if sectors.is_empty() {
             0.5
-        } else if sectors.iter().any(|s| contains_phrase(&sector_n, s) || contains_phrase(&ctext, s)) {
-            fit_notes.push(format!("Sector you picked: {}", if company.sector.is_empty() { "matches what they build" } else { &company.sector }));
+        } else if let Some(hit) = sectors.iter().find(|s| contains_phrase(&sector_n, s) || contains_phrase(&ctext, s)) {
+            // Say which of the user's words matched and where, not just "sector you picked" (audit F8).
+            let place = if company.sector.is_empty() { "what they build".to_string() } else { company.sector.clone() };
+            fit_notes.push(format!("Matches \"{hit}\" from your sectors: {place}"));
             1.0
         } else {
             0.0

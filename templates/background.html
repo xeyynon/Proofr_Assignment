@@ -8,7 +8,7 @@
 {% if !msg.is_empty() %}<p class="notice" role="status">{{ msg }}</p>{% endif %}
 <div class="two-col">
   <section>
-    <form class="panel" action="/background/cv" method="post" enctype="multipart/form-data">
+    <form class="panel" id="cv-form" action="/background/cv" method="post" enctype="multipart/form-data">
       <h2>CV</h2>
       <label class="field">CV as PDF
         <span class="hint">Text-based PDF, up to 5 MB. Scans cannot be read.</span>
@@ -20,8 +20,15 @@
       {% if p.cv_chars > 0 %}<p class="caption-1">A CV is stored ({{ p.cv_chars }} characters). Reading a new one replaces the facts taken from the old one.</p>{% endif %}
       <button class="btn {% if n_facts == 0 %}primary{% endif %}" type="submit">Read my CV</button>
     </form>
+    {% if n_facts == 0 %}
+    <form class="sample-start" action="/background/sample" method="post">
+      <span class="secondary">No CV to hand?</span>
+      <button class="btn" type="submit">Try with a sample profile</button>
+      <span class="caption-1">Loads a synthetic profile, clearly labelled, so you can see the whole flow.</span>
+    </form>
+    {% endif %}
 
-    <form class="panel" action="/background/profile" method="post">
+    <form class="panel" id="profile-form" action="/background/profile" method="post">
       <h2>About you</h2>
       <div class="grid2">
         <label class="field">Name <input name="name" value="{{ p.name }}" autocomplete="name"></label>
@@ -56,9 +63,11 @@
       <button class="btn" type="submit">Save answers</button>
     </form>
 
-    <form action="/data/delete" method="post">
-      <button class="textlink warn" type="submit">Delete my CV, facts, drafts and tracking from this server</button>
-    </form>
+    <details class="danger-zone">
+      <summary>Delete my data from this server</summary>
+      <p>This removes your CV, facts, drafts and tracking. It cannot be undone.</p>
+      <form action="/data/delete" method="post"><button class="btn" type="submit">Delete everything</button></form>
+    </details>
   </section>
 
   <aside class="panel sticky" aria-labelledby="read-h">

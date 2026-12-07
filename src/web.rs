@@ -52,6 +52,7 @@ pub struct Nav {
     pub drafts_used: i64,
     pub drafts_limit: i64,
     pub drafts_pct: i64,
+    pub sample: bool,
 }
 
 async fn nav(app: &App, active: &'static str) -> Nav {
@@ -69,6 +70,7 @@ async fn nav(app: &App, active: &'static str) -> Nav {
         drafts_used: used,
         drafts_limit: FREE_DRAFTS,
         drafts_pct: (used * 100 / FREE_DRAFTS).min(100),
+        sample: app.store.lock().unwrap().is_sample(),
     }
 }
 
@@ -185,6 +187,7 @@ pub async fn background(State(app): State<Shared>, Query(q): Query<Msg>) -> Resp
 
 pub async fn upload_cv(State(app): State<Shared>, mut mp: Multipart) -> Response {
     let mut text = String::new();
+    let mut answers: HashMap<String, String> = HashMap::new();
     while let Ok(Some(field)) = mp.next_field().await {
         let name = field.name().unwrap_or("").to_string();
         let file_name = field.file_name().unwrap_or("").to_lowercase();
@@ -204,11 +207,84 @@ pub async fn upload_cv(State(app): State<Shared>, mut mp: Multipart) -> Response
             }
         } else if name == "cv_text" {
             text.push_str(&String::from_utf8_lossy(&bytes));
+        } else if ["name", "email", "headline", "ask", "hometown", "time_on", "other", "sectors", "stages", "cities", "remote"].contains(&name.as_str()) {
+            answers.insert(name, String::from_utf8_lossy(&bytes).into_owned());
         }
+    }
+    // The About-you fields ride along with the CV (app.js copies them in), so typed answers are saved, not lost.
+    if answers.contains_key("headline") {
+        let g = |k: &str| answers.get(k).cloned().unwrap_or_default();
+        let f = ProfileForm {
+            name: g("name"),
+            email: g("email"),
+            headline: g("headline"),
+            ask: g("ask"),
+            hometown: g("hometown"),
+            time_on: g("time_on"),
+            other: g("other"),
+            sectors: g("sectors"),
+            stages: g("stages"),
+            cities: g("cities"),
+            remote: answers.get("remote").cloned(),
+        };
+        let _ = apply_profile(&app, &f);
     }
     if text.trim().len() < 40 {
         return Redirect::to("/background?msg=Add+a+CV+PDF+or+paste+at+least+a+few+lines+of+profile+text.").into_response();
     }
+    let _ = app.store.lock().unwrap().set_sample(false);
+    let msg = ingest_cv(&app, text).await;
+    Redirect::to(&format!("/background?msg={}", mail::urlencode(&msg))).into_response()
+}
+
+/// A clearly labelled synthetic profile so a reviewer can run the whole flow in one click (audit F13).
+const SAMPLE_CV: &str = "Asha Test (SAMPLE PROFILE - synthetic, not a real person)
+asha.test@example.com
+
+Education
+B.Tech Computer Science, Indian Institute of Technology Kanpur, 2022-2026
+
+Experience
+Software Engineering Intern, Swiggy, Bangalore, May-July 2025
+Built backend services in Rust and Python; Kafka pipelines; Postgres.
+Research Intern, IBM Research, 2024. Machine learning for speech and NLP.
+
+Projects
+Voice AI agent in Rust using LLMs and RAG.
+
+Skills: Rust, Python, React, Docker, Kubernetes, machine learning, NLP, LLM
+Interests: making games, chess, trail running";
+
+pub async fn load_sample(State(app): State<Shared>) -> Response {
+    {
+        let s = app.store.lock().unwrap();
+        let _ = s.delete_all();
+        let _ = s.set_sample(true);
+    }
+    let f = ProfileForm {
+        name: "Asha Test".into(),
+        email: String::new(),
+        headline: "a final-year CS student who builds backend services in Rust".into(),
+        ask: "a 15-minute call about a backend internship".into(),
+        hometown: "Lucknow".into(),
+        time_on: "making games, chess".into(),
+        other: "trail running".into(),
+        sectors: "AI, voice".into(),
+        stages: "seed, series-a".into(),
+        cities: "Bangalore".into(),
+        remote: Some("on".into()),
+    };
+    let _ = apply_profile(&app, &f);
+    let msg = ingest_cv(&app, SAMPLE_CV.to_string()).await;
+    Redirect::to(&format!(
+        "/background?msg={}",
+        mail::urlencode(&format!("Loaded the sample profile (synthetic). {msg} Add your own email to try a test send."))
+    ))
+    .into_response()
+}
+
+/// Facts from CV text: rules at once, the local model in the background. Returns the status line.
+async fn ingest_cv(app: &Shared, text: String) -> String {
     let rules = extract::rules(&text, &app.pool);
     let b = extract::basics(&text);
     {
@@ -244,7 +320,7 @@ pub async fn upload_cv(State(app): State<Shared>, mut mp: Multipart) -> Response
         msg.push_str(" No model is running, so rules only.");
     }
     msg.push_str(" Remove anything wrong.");
-    Redirect::to(&format!("/background?msg={}", mail::urlencode(&msg))).into_response()
+    msg
 }
 
 /// True when a fact with the same meaning is already stored ("Rust" = "rust", "Indian Institute of
@@ -293,6 +369,15 @@ pub struct ProfileForm {
 }
 
 pub async fn save_profile(State(app): State<Shared>, Form(f): Form<ProfileForm>) -> Response {
+    if let Err(e) = apply_profile(&app, &f) {
+        return err(e);
+    }
+    Redirect::to("/background?msg=Saved.").into_response()
+}
+
+/// Save the About-you answers and turn them into facts. Shared by "Save answers" and
+/// "Read my CV", so reading a CV never drops answers typed but not yet saved (audit F2).
+fn apply_profile(app: &App, f: &ProfileForm) -> anyhow::Result<()> {
     let p = Profile {
         name: f.name.trim().into(),
         email: f.email.trim().into(),
@@ -307,23 +392,19 @@ pub async fn save_profile(State(app): State<Shared>, Form(f): Form<ProfileForm>)
         remote: f.remote.is_some(),
         cv_chars: 0,
     };
-    {
-        let s = app.store.lock().unwrap();
-        if let Err(e) = s.save_profile(&p) {
-            return err(e);
-        }
-        let _ = s.clear_facts_from("answers");
-        if !p.hometown.is_empty() {
-            let _ = s.add_fact("hometown", &p.hometown, "answers");
-        }
-        for part in format!("{},{}", p.time_on, p.other).split([',', ';', '\n']) {
-            let v = part.trim();
-            if v.len() >= 3 {
-                let _ = s.add_fact("interest", v, "answers");
-            }
+    let s = app.store.lock().unwrap();
+    s.save_profile(&p)?;
+    let _ = s.clear_facts_from("answers");
+    if !p.hometown.is_empty() {
+        let _ = s.add_fact("hometown", &p.hometown, "answers");
+    }
+    for part in format!("{},{}", p.time_on, p.other).split([',', ';', '\n']) {
+        let v = part.trim();
+        if v.len() >= 3 {
+            let _ = s.add_fact("interest", v, "answers");
         }
     }
-    Redirect::to("/background?msg=Saved.").into_response()
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -340,7 +421,11 @@ fn chips(app: &App) -> Response {
 
 pub async fn add_fact(State(app): State<Shared>, Form(f): Form<AddFact>) -> Response {
     if GROUPS.iter().any(|(k, _)| *k == f.fact_type) {
-        let _ = app.store.lock().unwrap().add_fact(&f.fact_type, &f.value, "you");
+        let s = app.store.lock().unwrap();
+        // "Rust" typed by hand is the same fact as "rust" read from the CV (audit F16).
+        if !already_known(&s.facts(), &f.fact_type, &f.value) {
+            let _ = s.add_fact(&f.fact_type, &f.value, "you");
+        }
     }
     chips(&app)
 }
@@ -352,6 +437,7 @@ pub async fn delete_fact(State(app): State<Shared>, Path(id): Path<i64>) -> Resp
 
 pub async fn delete_all(State(app): State<Shared>) -> Response {
     let _ = app.store.lock().unwrap().delete_all();
+    let _ = app.store.lock().unwrap().set_sample(false);
     Redirect::to("/background?msg=All+your+data+was+deleted+from+this+server.").into_response()
 }
 
@@ -362,6 +448,8 @@ pub async fn delete_all(State(app): State<Shared>) -> Response {
 struct PeoplePage {
     nav: Nav,
     matches: Vec<Match>,
+    /// Founders with a score of 0, listed separately in name order (audit F7).
+    rest: Vec<Match>,
     total: usize,
     n_facts: usize,
     q: String,
@@ -404,7 +492,9 @@ pub async fn people(State(app): State<Shared>, Query(q): Query<PeopleQuery>) -> 
         matches.retain(|m| signals_of.get(&m.company.company_id).map(|v| !v.is_empty()).unwrap_or(false));
     }
     let stage_of = app.store.lock().unwrap().outreach_all().into_iter().map(|o| (o.founder_id, o.stage)).collect();
-    page(PeoplePage { nav, matches, total, n_facts: facts.len(), q: q.q, stage_of, signals_of, only_now })
+    let (matches, mut rest): (Vec<Match>, Vec<Match>) = matches.into_iter().partition(|m| m.score_pct() > 0);
+    rest.sort_by(|a, b| a.founder.name.cmp(&b.founder.name));
+    page(PeoplePage { nav, matches, rest, total, n_facts: facts.len(), q: q.q, stage_of, signals_of, only_now })
 }
 
 // ---------- Screen 3: profile ----------
@@ -575,8 +665,8 @@ fn draft_view(app: &App, d: Draft) -> DraftView {
         founder_name: f.map(|f| f.name.clone()).unwrap_or_default(),
         company: c.map(|c| c.name.clone()).unwrap_or_default(),
         to_status: email
-            .map(|e| format!("{}{}", e.method, if e.smtp_status.is_empty() { String::new() } else { format!(", {}", e.smtp_status) }))
-            .unwrap_or_else(|| "no address found".into()),
+            .map(|e| email_note(&e.method, &e.smtp_status, &e.address))
+            .unwrap_or_else(|| "No address found.".into()),
         sends_to: app.mailer.resolve(&to, &store_email),
         to,
         flagged,
@@ -759,9 +849,25 @@ pub async fn save_draft(State(app): State<Shared>, Path(id): Path<String>, Form(
 pub struct SendForm {
     #[serde(default)]
     confirm_flagged: Option<String>,
+    /// The editor's current text, so unsaved edits are what gets sent (audit F1).
+    #[serde(default)]
+    subject: Option<String>,
+    #[serde(default)]
+    body: Option<String>,
 }
 
 pub async fn send(State(app): State<Shared>, Path(id): Path<String>, Form(f): Form<SendForm>) -> Response {
+    let Some(stored) = app.store.lock().unwrap().draft(&id) else { return err("Save a draft first.") };
+    if let (Some(subject), Some(body)) = (f.subject.clone(), f.body.clone()) {
+        if subject != stored.subject || body != stored.body {
+            let (matches, p, facts) = ranked(&app);
+            if let Some(m) = matches.into_iter().find(|m| m.founder.founder_id == id) {
+                let mode = if stored.mode.contains("edited") { stored.mode.clone() } else { format!("{}, edited", stored.mode) };
+                let d = draft::build(&m, &p, &facts, &app.pool, subject, body, &mode);
+                let _ = app.store.lock().unwrap().save_draft(&d);
+            }
+        }
+    }
     let Some(d) = app.store.lock().unwrap().draft(&id) else { return err("Save a draft first.") };
     let v = draft_view(&app, d.clone());
     if v.flagged > 0 && f.confirm_flagged.is_none() {
@@ -976,6 +1082,8 @@ struct TrackRowPartial {
     r: TrackRow,
     stages: &'static [&'static str],
     saved: bool,
+    /// Sent out of band so the stage counts stay true after a row save (audit F11).
+    counts: Vec<(&'static str, usize)>,
 }
 
 fn track_row(app: &App, o: Outreach) -> TrackRow {
@@ -1018,7 +1126,9 @@ pub async fn update_track(State(app): State<Shared>, Path(id): Path<String>, For
     let _ = app.store.lock().unwrap().update_outreach(&id, &f.stage, f.note.trim(), f.follow_up.trim());
     let Some(o) = app.store.lock().unwrap().outreach(&id) else { return err("Not found.") };
     let r = track_row(&app, o);
-    page(TrackRowPartial { r, stages: STAGES, saved: true })
+    let all = app.store.lock().unwrap().outreach_all();
+    let counts = STAGES.iter().map(|s| (*s, all.iter().filter(|o| o.stage == *s).count())).collect();
+    page(TrackRowPartial { r, stages: STAGES, saved: true, counts })
 }
 
 pub async fn track_csv(State(app): State<Shared>) -> Response {
@@ -1061,6 +1171,23 @@ pub fn label(fact_type: &str) -> &'static str {
         "hiring" => "Hiring",
         _ => "Fact",
     }
+}
+
+/// How an address was found and checked, in plain words (audit F25).
+pub fn email_note(method: &str, status: &str, address: &str) -> String {
+    let how = match method {
+        "published" => "Published on a public page",
+        "pattern" => "Guessed from the usual name pattern",
+        _ => "Found",
+    };
+    let check = match status {
+        "valid" => "the mail server confirmed it exists",
+        "risky" => "the mail server accepts any address, so it cannot be confirmed",
+        "invalid" => "the mail server rejected it",
+        _ => "not confirmed",
+    };
+    let masked = if address.contains("***") { " Masked in this public build." } else { "" };
+    format!("{how}; {check}.{masked}")
 }
 
 pub fn source_label(source: &str) -> &'static str {

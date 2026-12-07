@@ -51,7 +51,7 @@
   <section>
     <h3>Email</h3>
     {% if let Some(e) = email %}
-      <p><code>{{ e.address }}</code>{% if email_cite.has_cite() %}<sup class="cite"><a href="#src-{{ email_cite.cite }}">{{ email_cite.cite }}</a></sup>{% endif %}<br><span class="secondary">Found by: {{ e.method }}. Check: {% if e.smtp_status.is_empty() %}not checked{% else %}{{ e.smtp_status }}{% endif %}.</span></p>
+      <p><code>{{ e.address }}</code>{% if email_cite.has_cite() %}<sup class="cite"><a href="#src-{{ email_cite.cite }}">{{ email_cite.cite }}</a></sup>{% endif %}<br><span class="secondary">{{ crate::web::email_note(e.method, e.smtp_status, e.address) }}</span></p>
     {% else %}
       <p class="secondary">No address found yet. You can still draft; the test send goes to you.</p>
     {% endif %}

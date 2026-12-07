@@ -40,6 +40,9 @@ fn hook(m: &Match) -> Option<(String, String)> {
     Some((sentence, subject))
 }
 
+/// Used when the user has not written an ask. No numbers, so it never trips the fact check (audit F4).
+pub const DEFAULT_ASK: &str = "a short call about joining the team";
+
 /// One sentence giving a reason to write now, built only from the company's sourced hiring or
 /// funding facts. None when there is no such fact.
 pub fn why_now_sentence(pool: &Pool, company_id: &str) -> Option<String> {
@@ -74,7 +77,7 @@ pub fn follow_up(m: &Match, profile: &Profile, pool: &Pool, previous_subject: &s
     }
     lines.push(para.join(" "));
     lines.push(String::new());
-    let ask = if profile.ask.trim().is_empty() { "a 15-minute call about joining the team" } else { profile.ask.trim() };
+    let ask = if profile.ask.trim().is_empty() { DEFAULT_ASK } else { profile.ask.trim() };
     lines.push(format!("If now is a busy time, I understand. Would you still be open to {}?", ask.trim_end_matches(['?', '.'])));
     lines.push(String::new());
     lines.push("Best,".into());
@@ -106,13 +109,13 @@ pub fn template(m: &Match, profile: &Profile, pool: &Pool) -> (String, String) {
         let is_prefix = format!("{} is ", m.company.name);
         let rest = ol.get(..is_prefix.len()).filter(|p| p.eq_ignore_ascii_case(&is_prefix)).and_then(|_| ol.get(is_prefix.len()..));
         let line = if let Some(rest) = rest.filter(|r| !r.is_empty()) {
-            format!("I have been following {}, {}.", m.company.name, rest)
+            format!("I am writing about {}, {}.", m.company.name, rest)
         } else {
-            format!("I have been following {} ({}).", m.company.name, ol)
+            format!("I am writing about {} ({}).", m.company.name, ol)
         };
         para.push(line);
     } else {
-        para.push(format!("I have been following {}.", m.company.name));
+        para.push(format!("I am writing about {}.", m.company.name));
     }
     if let Some(s) = why_now_sentence(pool, &m.company.company_id) {
         para.push(s);
@@ -131,7 +134,7 @@ pub fn template(m: &Match, profile: &Profile, pool: &Pool) -> (String, String) {
         lines.push(me.join(" "));
         lines.push(String::new());
     }
-    let ask = if profile.ask.trim().is_empty() { "a 15-minute call about joining the team" } else { profile.ask.trim() };
+    let ask = if profile.ask.trim().is_empty() { DEFAULT_ASK } else { profile.ask.trim() };
     lines.push(format!("Would you be open to {}?", ask.trim_end_matches(['?', '.'])));
     lines.push(String::new());
     lines.push("Best,".into());

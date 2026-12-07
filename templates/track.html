@@ -13,7 +13,7 @@
 </div>
 {% else %}
 {% if due_count > 0 %}<p class="notice" role="status"><b>{{ due_count }} follow-up{% if due_count != 1 %}s{% endif %} due.</b> They are at the top of the table.</p>{% endif %}
-<ul class="legend" aria-label="Founders per stage">
+<ul class="legend" id="legend" aria-label="Founders per stage">
   {% for (s, n) in counts %}<li><span class="n">{{ n }}</span>{{ s }}</li>{% endfor %}
 </ul>
 <div class="table-wrap">

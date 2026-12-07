@@ -43,6 +43,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/background", get(web::background))
         .route("/background/cv", post(web::upload_cv))
         .route("/background/profile", post(web::save_profile))
+        .route("/background/sample", post(web::load_sample))
         .route("/facts", post(web::add_fact))
         .route("/facts/live", get(web::live_chips))
         .route("/facts/{id}/delete", post(web::delete_fact))

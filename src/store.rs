@@ -139,7 +139,22 @@ impl Store {
              CREATE TABLE IF NOT EXISTS usage (
                month TEXT PRIMARY KEY, drafts INTEGER NOT NULL DEFAULT 0);",
         )?;
+        // Added after first release; ignore the error when the column already exists.
+        let _ = conn.execute("ALTER TABLE account ADD COLUMN sample INTEGER NOT NULL DEFAULT 0", []);
         Ok(Store { conn })
+    }
+
+    /// True while the labelled synthetic sample profile is loaded.
+    pub fn is_sample(&self) -> bool {
+        self.conn
+            .query_row("SELECT sample FROM account WHERE id=1", [], |r| r.get::<_, i64>(0))
+            .map(|v| v != 0)
+            .unwrap_or(false)
+    }
+
+    pub fn set_sample(&self, on: bool) -> anyhow::Result<()> {
+        self.conn.execute("UPDATE account SET sample=?1 WHERE id=1", params![on as i64])?;
+        Ok(())
     }
 
     pub fn plan(&self) -> String {

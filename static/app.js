@@ -75,6 +75,85 @@
     }
   });
 
+  // Reading a CV also saves the About-you answers typed so far (audit F2): copy them into the CV form.
+  document.addEventListener("submit", function (e) {
+    var cv = e.target;
+    if (!cv || cv.id !== "cv-form") return;
+    var prof = document.getElementById("profile-form");
+    if (!prof) return;
+    cv.querySelectorAll("input[data-copied]").forEach(function (n) { n.remove(); });
+    Array.prototype.forEach.call(prof.elements, function (el) {
+      if (!el.name || (el.type === "checkbox" && !el.checked)) return;
+      var h = document.createElement("input");
+      h.type = "hidden"; h.name = el.name; h.value = el.value; h.setAttribute("data-copied", "");
+      cv.appendChild(h);
+    });
+  }, true);
+
+  // Errors from htmx calls show in one alert region instead of vanishing (audit F12).
+  document.addEventListener("htmx:responseError", function (e) {
+    var box = document.getElementById("alerts");
+    if (!box) return;
+    var doc = new DOMParser().parseFromString(e.detail.xhr.responseText || "", "text/html");
+    var text = (doc.body.textContent || "").trim() || "Something went wrong on the server. Try again.";
+    box.textContent = text;
+    box.classList.add("show");
+  });
+  document.addEventListener("htmx:beforeRequest", function () {
+    var box = document.getElementById("alerts");
+    if (box) { box.textContent = ""; box.classList.remove("show"); }
+  });
+
+  // Focus never falls to <body> after a swap (audit F10): return to the same control, else to the new status line.
+  var lastFocus = null;
+  document.addEventListener("htmx:beforeRequest", function () {
+    var a = document.activeElement;
+    lastFocus = a && a !== document.body ? { id: a.id, name: a.name, text: (a.textContent || "").trim() } : null;
+  });
+  document.addEventListener("htmx:afterSettle", function (e) {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    var t = e.detail.target && document.body.contains(e.detail.target) ? e.detail.target : document.getElementById(e.detail.target && e.detail.target.id) || document;
+    var next = null;
+    if (lastFocus && lastFocus.id) next = document.getElementById(lastFocus.id);
+    if (!next && lastFocus && lastFocus.name) next = t.querySelector('[name="' + lastFocus.name + '"]');
+    if (!next) next = t.querySelector(".notice[role=status], .verdict, h2, h3");
+    if (next) {
+      if (!next.matches("a, button, input, select, textarea, [tabindex]")) next.setAttribute("tabindex", "-1");
+      next.focus({ preventScroll: false });
+    }
+  });
+
+  // Bulk draft: the main action only once something is ticked (audit F14).
+  function syncBulk() {
+    var btn = document.getElementById("bulk-btn");
+    if (!btn) return;
+    var n = document.querySelectorAll('#bulk-form input[name=f]:checked').length;
+    var drawerOpen = !!document.querySelector("#drawer .drawer");
+    btn.classList.toggle("primary", n > 0 && !drawerOpen);
+    btn.textContent = n > 0 ? "Draft " + n + " email" + (n === 1 ? "" : "s") : "Draft emails for selected";
+    var hint = document.getElementById("bulk-hint");
+    if (hint) hint.textContent = n > 0 ? n + " selected. Drafts are built from facts only." : "Tick founders to draft one email each. Drafts are built from facts only.";
+  }
+  document.addEventListener("change", function (e) { if (e.target.name === "f") syncBulk(); });
+  document.addEventListener("htmx:afterSwap", syncBulk);
+  document.addEventListener("click", function () { setTimeout(syncBulk, 0); });
+  document.addEventListener("submit", function (e) {
+    if (e.target.id === "bulk-form" && !e.target.querySelector("input[name=f]:checked")) {
+      e.preventDefault();
+      var hint = document.getElementById("bulk-hint");
+      if (hint) { hint.textContent = "Tick at least one founder first."; hint.setAttribute("role", "status"); }
+    }
+  });
+  document.addEventListener("DOMContentLoaded", syncBulk);
+
+  // Track: a row's button says "Saved" only until the row changes again (audit F11).
+  document.addEventListener("input", function (e) {
+    var row = e.target.closest && e.target.closest("tr[id^=row-]");
+    if (!row) return;
+    var b = row.querySelector("form[hx-post] button");
+    if (b && b.textContent.trim() === "Saved") b.textContent = "Save";
+  });
+
   // Busy state (UI-81): mark the triggering button aria-busy instead of disabling it.
   document.addEventListener("htmx:beforeRequest", function (e) {
     var b = e.detail.elt.matches("button") ? e.detail.elt : e.detail.elt.querySelector("button[type=submit]");

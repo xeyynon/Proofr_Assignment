@@ -2,7 +2,7 @@
 {% block title %}People | Sanjog{% endblock %}
 {% block main %}
 <div class="page-head">
-  <h1>{% if q.is_empty() %}{{ total }} founders ranked for you{% else %}{{ matches.len() }} of {{ total }} founders match "{{ q }}"{% endif %}</h1>
+  <h1>{% if !q.is_empty() || only_now %}{{ matches.len() + rest.len() }} of {{ total }} founders match{% else if n_facts == 0 %}{{ total }} founders, not ranked yet{% else if matches.is_empty() %}No founder shares anything with you yet{% else %}{{ matches.len() }} founder{% if matches.len() != 1 %}s{% endif %} share something with you{% endif %}</h1>
   <p class="lede">Each score combines how well the company fits what you want with how much the founder has reason to care about you. Rare things you share count for more than common ones.</p>
   {% if n_facts == 0 %}<p class="notice">You have not added your background yet, so every score is 0 and the list is in name order. <a href="/background">Add your background</a> to rank founders.</p>{% endif %}
 </div>
@@ -12,38 +12,25 @@
   <button class="btn" type="submit">Filter</button>
   {% if !q.is_empty() %}<a class="btn quiet" href="/people">Show all {{ total }}</a>{% endif %}
 </form>
-<form action="/drafts/bulk" method="post">
+<form action="/drafts/bulk" method="post" id="bulk-form">
   <div class="bulkbar">
-    <span class="caption-1">Select founders, then draft one email each. Drafts are built from facts only.</span>
-    <button class="btn primary" type="submit">Draft emails for selected</button>
+    <span class="caption-1" id="bulk-hint">Tick founders to draft one email each. Drafts are built from facts only.</span>
+    <button class="btn" id="bulk-btn" type="submit">Draft emails for selected</button>
   </div>
-  {% if matches.is_empty() %}
-  <div class="empty"><h2>No founders match "{{ q }}"</h2><p class="secondary">Try a company, sector or city name. <a href="/people">Show all {{ total }}</a></p></div>
+  {% if matches.is_empty() && rest.is_empty() %}
+  <div class="empty"><h2>No founders match</h2><p class="secondary">Try a company, sector or city name. <a href="/people">Show all {{ total }}</a></p></div>
   {% endif %}
+  {% if !matches.is_empty() %}
   <ol class="people">
-  {% for m in matches %}
-    <li class="person">
-      <input type="checkbox" name="f" value="{{ m.founder.founder_id }}" aria-label="Select {{ m.founder.name }}">
-      <span class="avatar" aria-hidden="true">{{ m.initials() }}</span>
-      <button type="button" class="person-main" hx-get="/people/{{ m.founder.founder_id }}" hx-target="#drawer" hx-swap="innerHTML" aria-haspopup="dialog">
-        <span class="name">{{ m.founder.name }}</span>
-        <span class="meta">{{ m.founder.role }}, {{ m.company.name }}{% if !m.company.hq_city.is_empty() %}, {{ m.company.hq_city }}{% endif %}</span>
-        <span class="reasons-line">
-          {% for s in m.shared.iter().take(2) %}<span class="reason">{{ s.lead() }} <b>{{ s.value }}</b>{% if !s.tail().is_empty() %} {{ s.tail() }}{% endif %} <span class="rarity">{{ s.n }} of {{ total }} founders</span></span>{% endfor %}
-          {% for s in m.skills_met.iter().take(2) %}<span class="reason">Their work mentions <b>{{ s }}</b></span>{% endfor %}
-          {% if m.shared.is_empty() && m.skills_met.is_empty() %}<span class="secondary">Nothing shared yet</span>{% endif %}
-        </span>
-        {% if let Some(sigs) = signals_of.get(m.company.company_id.as_str()) %}{% if let Some(sig) = sigs.first() %}
-        <span class="why-now"><span class="why-now-k">Why now</span> {{ sig.label }}: {{ sig.text }}</span>
-        {% endif %}{% endif %}
-      </button>
-      <span class="score-cell" title="Company fit {{ m.a_pct() }}, founder fit {{ m.b_pct() }}">
-        <span class="score">{{ m.score_pct() }}</span>
-        <span class="meta">{% if let Some(st) = stage_of.get(m.founder.founder_id.as_str()) %}{{ st }}{% else %}of 100{% endif %}</span>
-      </span>
-    </li>
-  {% endfor %}
+  {% for m in matches %}{% include "person_card.html" %}{% endfor %}
   </ol>
+  {% endif %}
+  {% if !rest.is_empty() %}
+  <h2 class="group-head">{{ rest.len() }} with nothing in common yet<span class="secondary">, in name order</span></h2>
+  <ol class="people">
+  {% for m in rest %}{% include "person_card.html" %}{% endfor %}
+  </ol>
+  {% endif %}
 </form>
-<div id="drawer" aria-live="polite"></div>
+<div id="drawer"></div>
 {% endblock %}

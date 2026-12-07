@@ -44,11 +44,13 @@
   </div>
 </aside>
 <div class="content">
+<div id="alerts" class="alerts" role="alert" aria-live="assertive"></div>
+{% if nav.sample %}<div class="sample-banner" role="note"><span><b>Sample profile.</b> You are looking at "Asha Test", a synthetic profile, not a real person.</span><form action="/data/delete" method="post"><button class="btn small" type="submit">Clear it and use my own</button></form></div>{% endif %}
 <main>
 {% block main %}{% endblock %}
 </main>
 <footer class="foot caption-1">
-  {{ nav.companies }} startups and {{ nav.founders }} founders, each fact linked to the page it came from{% if !nav.collected.is_empty() %}, collected {{ nav.collected }}{% endif %}. Nothing is ever sent to a founder.
+  {{ nav.companies }} startups and {{ nav.founders }} founders, each fact linked to the page it came from{% if !nav.collected.is_empty() %}, collected {{ nav.collected }}{% endif %}.{% if nav.demo_mode %} Demo mode is on, so nothing is sent to a founder.{% endif %}
 </footer>
 </div>
 </div>

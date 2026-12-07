@@ -1,1 +1,4 @@
 {% include "track_row_inner.html" %}
+<ul class="legend" id="legend" aria-label="Founders per stage" hx-swap-oob="true">
+  {% for (s, n) in counts %}<li><span class="n">{{ n }}</span>{{ s }}</li>{% endfor %}
+</ul>
