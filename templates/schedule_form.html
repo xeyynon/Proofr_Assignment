@@ -1,0 +1,31 @@
+<details class="bcard-sched">
+  <summary>Schedule a call</summary>
+  {#- The form posts natively, as the fallback without JS. Only "Create calendar event" goes through htmx, because
+      htmx would also turn the .ics button's formaction into an in-page request instead of a download.
+      htmx only checks validity without showing it, so the inline onclick reports an empty field first. #}
+  <form class="sched" action="/calendar/{{ r.o.founder_id }}" method="post">
+    <label class="sched-f" for="sd-{{ r.o.founder_id }}">Date
+      <input id="sd-{{ r.o.founder_id }}" name="date" type="date" required value="{{ crate::store::date_in_days(1) }}">
+    </label>
+    <label class="sched-f" for="st-{{ r.o.founder_id }}">Time
+      <input id="st-{{ r.o.founder_id }}" name="time" type="time" required value="11:00">
+    </label>
+    <label class="sched-f" for="sm-{{ r.o.founder_id }}">Length
+      <select id="sm-{{ r.o.founder_id }}" name="minutes">
+        <option value="15">15 minutes</option>
+        <option value="30" selected>30 minutes</option>
+        <option value="45">45 minutes</option>
+        <option value="60">60 minutes</option>
+      </select>
+    </label>
+    <label class="sched-check" for="sk-{{ r.o.founder_id }}">
+      <input id="sk-{{ r.o.founder_id }}" name="meet" type="checkbox" value="on" checked> Add a Google Meet link
+    </label>
+    <div class="sched-actions">
+      <button class="btn small" type="submit" hx-post="/calendar/{{ r.o.founder_id }}" hx-target="#sched-{{ r.o.founder_id }}" hx-validate="true" onclick="if (!this.form.reportValidity()) { event.preventDefault(); event.stopImmediatePropagation(); }">Create calendar event<span class="sr-only"> with {{ r.name }}</span></button>
+      <button class="btn small quiet" type="submit" formaction="/calendar/{{ r.o.founder_id }}.ics" formmethod="get">Download .ics<span class="sr-only"> for {{ r.name }}</span></button>
+    </div>
+    <p class="sched-note">In demo mode no one is invited; the event is only on your calendar.</p>
+  </form>
+  <div class="sched-result" id="sched-{{ r.o.founder_id }}" aria-live="polite"></div>
+</details>

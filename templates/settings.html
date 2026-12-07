@@ -30,6 +30,46 @@
     <p class="caption-1">These come from the server's settings file and cannot be changed in the page.{% if !smtp_ready %} To set up sending, copy <code>.env.example</code> to <code>.env</code>, fill in <code>SMTP_USER</code> and an app password, then restart the app.{% endif %}</p>
   </section>
 
+  <section class="panel accounts" aria-labelledby="set-accounts">
+    <h2 id="set-accounts">Connected accounts</h2>
+    <div class="acct-grid">
+      <div class="acct">
+        <h3>Google <span class="secondary">(Gmail, Calendar and Meet)</span></h3>
+        {% if google.connected() %}
+        <dl class="kv">
+          <dt>Connected as</dt><dd>{{ google.connected_email }}</dd>
+          <dt>Used for</dt><dd>Sending test emails through Gmail, and creating calendar events with a Meet link</dd>
+        </dl>
+        <form action="/oauth/google/disconnect" method="post">
+          <button class="btn" type="submit">Disconnect Google</button>
+        </form>
+        {% else if google.configured %}
+        <p>Not connected.</p>
+        <p class="caption-1" id="google-scope">You'll sign in with your own Google account. Sanjog asks to send email and add calendar events, nothing else, and never reads your inbox.</p>
+        <p><a class="btn" href="/oauth/google/start" aria-describedby="google-scope">Connect Google</a></p>
+        {% else %}
+        <p>Not set up on this server. Whoever runs Sanjog registers it once with Google:</p>
+        <ol class="setup-steps">
+          <li>Create an OAuth client (Web application) in Google Cloud Console.</li>
+          <li>Add this redirect URI: <code class="uri">{{ redirect_uri }}</code></li>
+          <li>Enable the Gmail and Calendar APIs.</li>
+          <li>Add your Gmail as a test user.</li>
+          <li>Put <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> in <code>.env</code> and restart.</li>
+        </ol>
+        <p><button class="btn" type="button" disabled aria-describedby="google-off">Connect Google</button></p>
+        <p class="caption-1" id="google-off">Connect Google stays off until the server has these settings.</p>
+        {% endif %}
+      </div>
+      <div class="acct">
+        <h3>Other accounts</h3>
+        <ul class="acct-list">
+          <li><b>Outlook / Microsoft 365, Zoho, Yahoo, iCloud:</b> use SMTP with an app password (Sending above).</li>
+          <li><b>Zoom, Teams:</b> not connected; add the call link to the calendar event yourself.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
   <section class="panel" aria-labelledby="set-cv">
     <h2 id="set-cv">CV file</h2>
     {% if cv_name.is_empty() %}
