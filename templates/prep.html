@@ -2,6 +2,13 @@
 {% block title %}Call prep: {{ m.founder.name }} | Sanjog{% endblock %}
 {% block main %}
 <article class="prep">
+  <nav class="crumbs no-print" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="/people">People</a></li>
+      <li><a href="/people?open={{ m.founder.founder_id }}">{{ m.founder.name }}</a></li>
+      <li><span aria-current="page">Call prep</span></li>
+    </ol>
+  </nav>
   <div class="page-head prep-head">
     <p class="meta">Call prep sheet, {{ today }}</p>
     <h1>{{ m.founder.name }}</h1>

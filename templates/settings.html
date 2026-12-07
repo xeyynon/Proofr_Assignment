@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Settings | Sanjog{% endblock %}
+{% block main %}
+<div class="page-head">
+  <h1>Settings</h1>
+  <p class="lede">What this copy of Sanjog knows about you, how it sends, and the few things you can change here.</p>
+</div>
+
+<div class="settings">
+  <section class="panel" aria-labelledby="set-account">
+    <h2 id="set-account">Account</h2>
+    <p>No account. Everything stays on this computer.</p>
+    <dl class="kv">
+      <dt>Name</dt><dd>{% if name.is_empty() %}<span class="secondary">Not added</span>{% else %}{{ name }}{% endif %}</dd>
+      <dt>Email</dt><dd>{% if email.is_empty() %}<span class="secondary">Not added</span>{% else %}{{ email }}{% endif %}</dd>
+    </dl>
+    <p><a href="/background">Edit your name and email on Background</a></p>
+  </section>
+
+  <section class="panel" aria-labelledby="set-sending">
+    <h2 id="set-sending">Sending</h2>
+    <dl class="kv">
+      <dt>Demo mode</dt>
+      <dd>{% if demo_mode %}On. Every email goes to your own address, whichever founder you pick; the server enforces it.{% else %}Off. Emails go to each founder's own address.{% endif %}</dd>
+      <dt>Test emails go to</dt>
+      <dd>{% if !demo_mode %}<span class="secondary">The founder's address, because demo mode is off.</span>{% else if test_to.is_empty() %}<span class="secondary">No address yet. Add your email on <a href="/background">Background</a>.</span>{% else %}{{ test_to }}{% endif %}</dd>
+      <dt>SMTP</dt>
+      <dd>{% if smtp_ready %}Set up for {{ smtp_user_part }}@&hellip;{% else %}Not set up, so Send opens your mail app instead.{% endif %}</dd>
+    </dl>
+    <p class="caption-1">These come from the server's settings file and cannot be changed in the page.{% if !smtp_ready %} To set up sending, copy <code>.env.example</code> to <code>.env</code>, fill in <code>SMTP_USER</code> and an app password, then restart the app.{% endif %}</p>
+  </section>
+
+  <section class="panel" aria-labelledby="set-cv">
+    <h2 id="set-cv">CV file</h2>
+    {% if cv_name.is_empty() %}
+    <p class="secondary">No file stored. Upload a PDF or .txt on <a href="/background">Background</a> to attach it to emails.</p>
+    {% else %}
+    <dl class="kv">
+      <dt>Stored file</dt><dd>{{ cv_name }}</dd>
+      <dt>Size</dt><dd>{{ cv_kb }} KB</dd>
+      {% if !cv_uploaded.is_empty() %}<dt>Uploaded</dt><dd>{{ cv_uploaded }}</dd>{% endif %}
+    </dl>
+    <p><a href="/cv/file">Open the stored file</a></p>
+    {% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="set-model">
+    <h2 id="set-model">Model</h2>
+    <dl class="kv">
+      <dt>Name</dt><dd>{{ model }}</dd>
+      <dt>Status</dt><dd>{% if nav.model_ok %}Running on this computer{% else %}Not running, so drafts use templates. Start Ollama and pull this model to use it.{% endif %}</dd>
+    </dl>
+  </section>
+
+  <section class="panel" aria-labelledby="set-look">
+    <h2 id="set-look">Appearance</h2>
+    <label class="field" for="settings-theme">Theme
+      <span class="hint">Saved in this browser. Auto follows your system.</span>
+      <select id="settings-theme" class="settings-theme">
+        <option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option>
+      </select>
+    </label>
+    <h3>Keyboard</h3>
+    <p>Press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>&#8984;</kbd> <kbd>K</kbd> on a Mac) on any screen to go to a step, find a founder or change the theme.</p>
+    <button class="btn" type="button" data-palette-open>Open the command palette</button>
+  </section>
+
+  <section class="panel" aria-labelledby="set-plan">
+    <h2 id="set-plan">Plan</h2>
+    <dl class="kv">
+      <dt>Current</dt><dd>{% if nav.pro %}{{ nav.pass_name }}, until {{ nav.pass_until }}{% else %}Free plan, {{ nav.drafts_used }} of {{ nav.drafts_limit }} drafts used this month{% endif %}</dd>
+      <dt>Invite code</dt><dd><code>{{ invite_code }}</code></dd>
+    </dl>
+    <p><a href="/plan">See plans</a></p>
+  </section>
+
+  <section class="panel" aria-labelledby="set-data">
+    <h2 id="set-data">Your data</h2>
+    <p><a class="btn" href="/track.csv" download>Export tracking (CSV)</a></p>
+    <details class="danger-zone">
+      <summary>Delete all my data</summary>
+      <p>This removes your CV, facts, drafts and tracking from this computer. It cannot be undone.</p>
+      <form action="/data/delete" method="post"><button class="btn" type="submit">Delete everything</button></form>
+    </details>
+  </section>
+</div>
+{% endblock %}
