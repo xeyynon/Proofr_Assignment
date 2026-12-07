@@ -1,4 +1,6 @@
-# Founder outreach
+# Sanjog
+
+*Sanjog (संजोग): a fortunate coincidence.* Shared things that feel like a rare coincidence are what make a cold email land, and that is what this tool ranks on.
 
 A cold-email tool for reaching founders of Indian startups, built for the Proofr founding-engineer assignment (reference product: [Mapped](https://mpped.com)).
 
