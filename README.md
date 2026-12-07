@@ -33,12 +33,14 @@ The app works at once in **template mode** (no model). The `model-pull` service 
 | 2. People | Every founder gets two scores: **A**, how well the company fits you (sector, stage, city, interests), and **B**, the founder's reason to care (skills their company needs plus **rarity-weighted common ground**, `Σ w_type · ln(N / n_k)`). The final score is the harmonic mean `2AB / (A + B)`, so both must be high. |
 | 3. Profile | Founder background, company card and email status. Every fact carries a numbered footnote to the page it came from. |
 | 4. Review and send | The draft is built only from stored facts. The checker splits it into sentences and flags any name or number that no fact supports, and a flagged draft cannot be sent until you edit it or confirm it. The model can rewrite a draft, but a rewrite that fails the check falls back to the template. |
-| 5. Track | Drafted → Sent → Replied → Call booked → Closed, with notes, follow-up dates and CSV export. |
+| 5. Track | A kanban board: Drafted → Sent → Replied → Call booked → Closed. Drag a card, or use its "Move to" control with the keyboard. Each founder has a timeline of what happened and when the follow-up is due. A table view and CSV export are one click away. |
 
 **Beyond Mapped**
 - **Why now:** each founder shows a sourced reason to write today (hiring, a recent round, an open-roles page), and drafts use it. You can filter to only those founders.
 - **Follow-ups:** marking an email Sent sets a follow-up 7 days later. Due ones rise to the top of Track, and "Draft follow-up" writes a short fact-checked nudge.
 - **Call prep sheet:** a printable page per founder with what you share, why now, their background, your one-line pitch, questions built from their facts, and sources.
+- **CV attached:** your uploaded CV goes with each test send, with a per-draft "Don't attach" switch. The screen says plainly when a mail-app link can't carry the file.
+- **Settings and Ctrl+K:** a Settings page shows how the app is set up (never the SMTP password). A command palette (Ctrl+K) jumps to any step or founder.
 - **Priced for India:** Free gives 10 drafts a month, forever. A Week pass (₹79) or Month pass (₹199) unlocks everything and never renews by itself. Students pay half (₹39 / ₹99), invites earn both people 5 drafts, and prices include GST. Checkout is UPI-first; in this demo no payment is connected, and the pass starts locally.
 
 ## The database
