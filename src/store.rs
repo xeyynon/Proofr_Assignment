@@ -438,8 +438,17 @@ impl Store {
     /// Keeps this text as the founder's newest version, unless it equals the newest one already.
     /// Keeps the newest `MAX_VERSIONS` per founder. Uses the draft's own time when it has one.
     pub fn save_version(&self, d: &Draft) -> anyhow::Result<()> {
-        let latest = self.versions(&d.founder_id).into_iter().next();
-        if latest.is_some_and(|v| v.subject == d.subject && v.body == d.body) {
+        // Any identical text already kept (not only the newest): restoring a version must not add a
+        // second copy of it (edge test, 2026-12-07).
+        let exists: bool = self
+            .conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM draft_versions WHERE founder_id=?1 AND subject=?2 AND body=?3)",
+                params![d.founder_id, d.subject, d.body],
+                |r| r.get(0),
+            )
+            .unwrap_or(false);
+        if exists {
             return Ok(());
         }
         let at = if d.updated_at.is_empty() { now() } else { d.updated_at.clone() };
@@ -718,6 +727,17 @@ mod tests {
         s.save_version(&draft("a", "one", "template")).unwrap();
         assert_eq!(s.versions("a").len(), 1);
         s.save_draft(&draft("a", "two", "template, edited")).unwrap();
+        assert_eq!(s.versions("a").len(), 2);
+    }
+
+    #[test]
+    fn restoring_an_older_text_adds_no_second_copy() {
+        let s = Store::open(":memory:").unwrap();
+        s.save_draft(&draft("a", "one", "template")).unwrap();
+        s.save_draft(&draft("a", "two", "template, edited")).unwrap();
+        assert_eq!(s.versions("a").len(), 2);
+        // Restore puts "one" back: it is already kept, so no duplicate.
+        s.save_draft(&draft("a", "one", "template, edited")).unwrap();
         assert_eq!(s.versions("a").len(), 2);
     }
 

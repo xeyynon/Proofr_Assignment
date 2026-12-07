@@ -3,28 +3,27 @@
     <h2>To {{ v.founder_name }}, {{ v.company }}</h2>
     <dl class="draft-facts">
       <div><dt>Their address</dt><dd>{% if v.to.is_empty() %}None found{% else %}<code>{{ v.to }}</code>{% endif %}</dd></div>
-      <div><dt>Written by</dt><dd>{{ v.d.mode }}</dd></div>
-      {% if !v.stage.is_empty() %}<div><dt>Stage</dt><dd>{{ v.stage }}</dd></div>{% endif %}
+      <div><dt>Draft source</dt><dd>{{ v.d.mode }}</dd></div>
     </dl>
     {% if !v.to.is_empty() %}<p class="meta addr-note">{{ v.to_status }}</p>{% endif %}
-    {% include "attachment.html" %}
+    {% if !v.cv_name.is_empty() %}{% include "attachment.html" %}{% endif %}
   </div>
   {% if !note.is_empty() %}{% if note_err %}<p class="notice is-error" role="alert"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z M8 6.5v3.2 M8 11.6v.1"/></svg><span>{{ note|safe }}</span></p>{% else %}<p class="notice" role="status">{{ note|safe }}</p>{% endif %}{% endif %}
   <div class="notice htmx-indicator busy-letter" id="busy-{{ v.d.founder_id }}" role="status"><p>The local model is rewriting this email. On a laptop CPU this takes up to a minute.</p><div class="sk-letter" aria-hidden="true"><span class="sk-line sk-subject"></span><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line sk-w80"></span><span class="sk-gap"></span><span class="sk-line"></span><span class="sk-line sk-w60"></span></div></div>
   <div class="draft-grid">
     <form class="letter" id="letter-{{ v.d.founder_id }}" hx-post="/drafts/{{ v.d.founder_id }}/save" hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML">
-      <label class="field">Subject <input name="subject" value="{{ v.d.subject }}"></label>
+      <label class="field">Subject <input name="subject" value="{{ v.d.subject }}" maxlength="300"></label>
       {% if !v.subject_options.is_empty() %}<div class="subject-opts"><span class="caption-1">Other subjects:</span>{% for o in v.subject_options %} <button class="btn small quiet" type="button" data-subject="{{ o }}">{{ o }}</button>{% endfor %}</div>{% endif %}
-      <label class="field">Email <textarea name="body" rows="14">{{ v.d.body }}</textarea></label>
+      <label class="field">Email <textarea name="body" rows="14" maxlength="5000">{{ v.d.body }}</textarea></label>
+      <p class="caption-1 meter-line">{{ v.words }} words, aim for under 120 · {{ v.questions }} question{% if v.questions != 1 %}s{% endif %} · subject {{ v.subject_words }} word{% if v.subject_words != 1 %}s{% endif %}</p>
     </form>
-    <aside class="margin" aria-labelledby="fc-{{ v.d.founder_id }}"><div class="margin-scroll" tabindex="0" role="region" aria-label="Fact check claims">
+    <aside class="margin" aria-labelledby="fc-{{ v.d.founder_id }}"><div class="margin-scroll" role="region" aria-label="Fact check claims">
       <h3 id="fc-{{ v.d.founder_id }}">Fact check</h3>
       {% if v.flagged == 0 %}
       <p class="verdict ok"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>{% if v.checkable > 0 %}All {{ v.checkable }} claim{% if v.checkable != 1 %}s{% endif %} rest on a stored fact{% else %}Every claim rests on a stored fact{% endif %}</p>
       {% else %}
       <p class="verdict warn"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z M8 6.5v3.2 M8 11.6v.1"/></svg>{{ v.flagged }} sentence{% if v.flagged != 1 %}s{% endif %} not backed by a fact</p>
       {% endif %}
-      <p class="caption-1 meter-line">{{ v.words }} words{% if v.words > 120 %} (long: under 120 reads faster){% else %} (under 120 is good){% endif %} · {{ v.questions }} question{% if v.questions != 1 %}s{% endif %} · subject of {{ v.subject_words }} word{% if v.subject_words != 1 %}s{% endif %}</p>
       {% if v.depth_known %}<p class="caption-1 meter-line depth-line">{% if v.shared_total == 0 %}No shared facts with {{ v.founder_name }} in the stored facts{% else if v.shared_used == 0 %}Uses none of the {{ v.shared_total }} fact{% if v.shared_total != 1 %}s{% endif %} you share with {{ v.founder_name }}{% else %}Uses {{ v.shared_used }} shared fact{% if v.shared_used != 1 %}s{% endif %}: {{ v.shared_rare }} rare, {{ v.shared_common }} common <span class="depth-hint">(rare = shared with {{ crate::draft::RARE_MAX }} or fewer of the {{ v.pool_size }} founders)</span>{% endif %}</p>{% endif %}
       <ol class="claims">
         {% for r in v.claim_rows %}{% let c = r.c %}
@@ -44,18 +43,18 @@
   <div class="draft-actions">
       <div class="edit-group">
         <button class="btn" type="submit" form="letter-{{ v.d.founder_id }}">Save and check</button>
-        <button class="btn" type="button" hx-post="/drafts/{{ v.d.founder_id }}/generate" hx-vals='{"mode":"model"}' hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML" hx-indicator="#busy-{{ v.d.founder_id }}" hx-include="#letter-{{ v.d.founder_id }}" {% if !model_ok %}disabled title="No model is running, so only the fact template is available"{% else %}title="Your current text is kept in Versions"{% endif %}>Rewrite with model{% if !pro %}<span class="pro-tag"><span class="sr-only"> (</span>needs a pass<span class="sr-only">)</span></span>{% endif %}</button>
+        <button class="btn" type="button" hx-post="/drafts/{{ v.d.founder_id }}/generate" hx-vals='{"mode":"model"}' hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML" hx-indicator="#busy-{{ v.d.founder_id }}" hx-include="#letter-{{ v.d.founder_id }}" {% if !model_ok %}disabled title="No model is running, so only the fact template is available"{% else %}title="Your current text is kept in Versions"{% endif %}>Rewrite with model{% if !pro && model_ok %}<span class="pro-tag"><span class="sr-only"> (</span>needs a pass<span class="sr-only">)</span></span>{% endif %}</button>
         <button class="btn quiet" type="button" hx-post="/drafts/{{ v.d.founder_id }}/generate" hx-vals='{"mode":"template"}' hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML" hx-include="#letter-{{ v.d.founder_id }}" title="Your current text is kept in Versions">Start over from facts</button>
       </div>
       {% if !model_ok %}<p class="caption-1">Rewrite with the model is off because no model is running here.</p>{% endif %}
-      <p class="caption-1 share-friend"><a href="{{ v.whatsapp }}" target="_blank" rel="noopener" data-wa aria-describedby="wa-note-{{ v.d.founder_id }}">Ask a friend to read this</a> <span class="share-note" id="wa-note-{{ v.d.founder_id }}">Opens WhatsApp to share this draft with someone you pick. It includes the founder's name.</span></p>
   <form class="send-row" hx-post="/drafts/{{ v.d.founder_id }}/send" hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML" hx-include="#draft-{{ v.d.founder_id }} [name=subject], #draft-{{ v.d.founder_id }} [name=body]">
     <span class="caption-1">Sends to <strong>{% if v.sends_to.is_empty() %}nobody yet: add your email on Background{% else %}{{ v.sends_to }}{% endif %}</strong>{% if demo %}, never to the founder (demo mode){% endif %}</span>
     {% if v.flagged > 0 %}
     <label class="check"><input type="checkbox" name="confirm_flagged"> The flagged sentences are true</label>
     {% endif %}
-    <button class="btn primary" type="submit">{% if v.stage == "Sent" %}{% if smtp %}Send another test to me{% else %}Prepare another test email{% endif %}{% else %}{% if smtp %}Send test to me{% else %}Prepare test email to me{% endif %}{% endif %}</button>
+    <button class="btn primary" type="submit">{% if smtp %}Send {% if v.stage == "Sent" %}another {% endif %}test email to me{% else %}Open {% if v.stage == "Sent" %}another {% endif %}test email in my mail app{% endif %}</button>
   </form>
+      <p class="caption-1 share-friend"><a href="{{ v.whatsapp }}" target="_blank" rel="noopener" data-wa aria-describedby="wa-note-{{ v.d.founder_id }}">Ask a friend to read this</a> <span class="share-note" id="wa-note-{{ v.d.founder_id }}">Opens WhatsApp to share this draft with someone you pick. It includes the founder's name.</span></p>
   </div>
   {% include "versions.html" %}
 </div>

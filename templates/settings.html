@@ -10,7 +10,7 @@
 <div class="settings">
   <section class="panel" aria-labelledby="set-account">
     <h2 id="set-account">Account</h2>
-    <p>No account. Everything stays on this computer.</p>
+    <p>{% if nav.public_demo %}Hosted demo: your space is private to you and is deleted when the server restarts.{% else %}No account. Everything stays on this computer.{% endif %}</p>
     <dl class="kv">
       <dt>Name</dt><dd>{% if name.is_empty() %}<span class="secondary">Not added</span>{% else %}{{ name }}{% endif %}</dd>
       <dt>Email</dt><dd>{% if email.is_empty() %}<span class="secondary">Not added</span>{% else %}{{ email }}{% endif %}</dd>
@@ -91,7 +91,7 @@
     <h2 id="set-model">Model</h2>
     <dl class="kv">
       <dt>Name</dt><dd>{{ model }}</dd>
-      <dt>Status</dt><dd>{% if nav.model_ok %}Running on this computer{% else %}Not running, so drafts use templates. Start Ollama and pull this model to use it.{% endif %}</dd>
+      <dt>Status</dt><dd>{% if nav.model_ok %}Running on this computer{% else if nav.public_demo %}Not available on the hosted demo; drafts are written from your facts.{% else %}Not running, so drafts use templates. Start Ollama and pull this model to use it.{% endif %}</dd>
     </dl>
   </section>
 
@@ -125,7 +125,7 @@
     <p><a class="btn" href="/track.csv" download>Export tracking (CSV)</a></p>
     <details class="danger-zone">
       <summary>Delete all my data</summary>
-      <p>This removes your CV, facts, drafts and tracking from this computer. It cannot be undone.</p>
+      <p>This removes your CV, facts, drafts and tracking from {% if nav.public_demo %}your space on this server{% else %}this computer{% endif %}. It cannot be undone.</p>
       <form action="/data/delete" method="post"><button class="btn" type="submit">Delete everything</button></form>
     </details>
   </section>

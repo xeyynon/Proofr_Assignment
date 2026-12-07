@@ -21,6 +21,8 @@ struct Welcome {
     founders: usize,
     collected: String,
     demo_mode: bool,
+    /// The shared hosted demo (PUBLIC_DEMO), where data lives in a private space on the server.
+    hosted: bool,
 }
 
 async fn home(State(app): State<Shared>) -> Response {
@@ -36,6 +38,5 @@ async fn home(State(app): State<Shared>) -> Response {
         companies: app.pool.companies.len(),
         founders: app.pool.founders.len(),
         collected: app.pool.collected(),
-        demo_mode: app.mailer.demo_mode,
-    })
+        demo_mode: app.mailer.demo_mode, hosted: crate::web::public_demo() })
 }

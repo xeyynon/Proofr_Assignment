@@ -84,7 +84,7 @@
     {% if let Some(e) = email %}
       <p><code>{{ e.address }}</code>{% if email_cite.has_cite() %}<sup class="cite"><a href="#src-{{ email_cite.cite }}">{{ email_cite.cite }}</a></sup>{% endif %}<br><span class="secondary">{{ crate::web::email_note(e.method, e.smtp_status, e.address) }}</span></p>
     {% else %}
-      <p class="secondary">No address found yet. You can still draft; the test send goes to you.</p>
+      <p class="secondary">No address found yet. You can still draft; the test email goes to you.</p>
     {% endif %}
   </section>
 

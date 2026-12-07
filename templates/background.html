@@ -4,6 +4,7 @@
 <div class="page-head">
   <h1>Your background</h1>
   <p class="lede">Add your CV and answer three questions. The tool reads out the facts it will match founders on, and only those facts can appear in an email.</p>
+  {% include "see_people.html" %}
 </div>
 {% if !msg.is_empty() %}{% if err %}<p class="notice is-error" role="alert"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z M8 6.5v3.2 M8 11.6v.1"/></svg><span>{{ msg }}</span></p>{% else %}<p class="notice" role="status">{{ msg }}</p>{% endif %}{% endif %}
 <div class="two-col">
@@ -28,7 +29,7 @@
       <h2>About you</h2>
       <div class="grid2">
         <label class="field">Name <input name="name" value="{{ p.name }}" autocomplete="name"></label>
-        <label class="field">Your email <span class="hint">Test sends go here</span><input name="email" type="email" value="{{ p.email }}" autocomplete="email" inputmode="email"></label>
+        <label class="field">Your email <span class="hint">Test emails go here</span><input name="email" type="email" value="{{ p.email }}" autocomplete="email" inputmode="email"></label>
       </div>
       <label class="field">One line about you
         <span class="hint">Used as written in every email</span>
@@ -82,7 +83,6 @@
       <input name="value" required placeholder="IIT Kanpur" aria-label="Fact">
       <button class="btn" type="submit">Add fact</button>
     </form>
-    {% include "see_people.html" %}
     <p id="fact-status" class="sr-only" role="status"></p>
   </aside>
 </div>

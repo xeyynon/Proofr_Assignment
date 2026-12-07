@@ -416,10 +416,20 @@ pub fn shared_used(m: &Match, subject: &str, body: &str) -> (usize, usize) {
 
 /// Link that opens WhatsApp with the draft as the message and no recipient, so the user picks
 /// who reads it.
+/// Most characters of the body put into a WhatsApp share link: a long Hindi draft percent-encodes
+/// to tens of KB otherwise (edge test, 2026-12-07).
+pub const WA_MAX_BODY: usize = 1_500;
+
 pub fn whatsapp_href(subject: &str, body: &str) -> String {
     // Browsers submit textarea lines as CRLF; WhatsApp only needs LF.
     let body = body.replace("\r\n", "\n");
-    let text = format!("Can you read this cold email before I send it?\n\nSubject: {}\n\n{}", subject.trim(), body.trim());
+    let body = body.trim();
+    let body: String = if body.chars().count() > WA_MAX_BODY {
+        body.chars().take(WA_MAX_BODY).collect::<String>() + "…"
+    } else {
+        body.to_string()
+    };
+    let text = format!("Can you read this cold email before I send it?\n\nSubject: {}\n\n{}", subject.trim(), body);
     format!("https://wa.me/?text={}", crate::mail::urlencode(&text))
 }
 
@@ -455,7 +465,12 @@ pub fn deliverability(subject: &str, body: &str, first_email: bool, known: &str)
         }
     }
     if !shouty.is_empty() {
-        let shown: Vec<&str> = shouty.iter().take(3).copied().collect();
+        // At most 20 characters of each word, so one long run of capitals is not echoed back.
+        let shown: Vec<String> = shouty
+            .iter()
+            .take(3)
+            .map(|w| if w.chars().count() > 20 { w.chars().take(20).collect::<String>() + "…" } else { w.to_string() })
+            .collect();
         let more = if shouty.len() > 3 { format!(" and {} more", shouty.len() - 3) } else { String::new() };
         out.push(format!("{}{more} in capitals may read as shouting and may trip spam filters.", shown.join(", ")));
     }

@@ -449,7 +449,7 @@ document.addEventListener("click", function (e) {
   var meter = box.querySelector(".meter-line");
   if (meter) {
     var n = input.value.trim().split(/\s+/).filter(Boolean).length;
-    meter.textContent = meter.textContent.replace(/subject of \d+ words?/, "subject of " + n + " word" + (n === 1 ? "" : "s"));
+    meter.textContent = meter.textContent.replace(/subject \d+ words?/, "subject " + n + " word" + (n === 1 ? "" : "s"));
   }
   input.dispatchEvent(new Event("input", { bubbles: true }));
   input.focus();

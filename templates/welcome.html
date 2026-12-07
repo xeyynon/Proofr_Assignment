@@ -29,7 +29,7 @@
         <form action="/background/sample" method="post"><button class="btn" type="submit">Try a sample profile</button></form>
         <button class="textlink wl-tour" type="button" data-tour-start>Take the tour</button>
       </div>
-      <p class="caption-1 wl-local">No account needed. Your CV and drafts stay on this computer.</p>
+      <p class="caption-1 wl-local">{% if hosted %}Your space on this demo is private and is deleted when the server restarts.{% else %}No account needed. Your CV and drafts stay on this computer.{% endif %}</p>
       <p class="wl-proof"><strong>{{ companies }}</strong> Indian startups and <strong>{{ founders }}</strong> founders, each fact linked to the page it came from{% if !collected.is_empty() %} (collected <span class="wl-nowrap">{{ collected }}</span>){% endif %}. The free plan gives 10 drafts a month.</p>
     </div>
 
@@ -77,10 +77,6 @@
     <div>
       <h2>Priced for India</h2>
       <p>Free gives 10 drafts a month. A Week pass (₹79) or Month pass (₹199) never renews by itself, and students pay half. <a href="/plan">See plans</a></p>
-    </div>
-    <div>
-      <h2>Move fast</h2>
-      <p>Press <kbd>Ctrl</kbd> <kbd>K</kbd> anywhere in the app to jump to a step or a founder.</p>
     </div>
   </section>
 </main>

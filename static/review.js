@@ -124,7 +124,10 @@
     var subj = draft.querySelector('input[name="subject"]');
     var body = draft.querySelector('textarea[name="body"]');
     if (!wa || !subj || !body) return;
-    var text = 'Can you read this cold email before I send it?\n\nSubject: ' + subj.value.trim() + '\n\n' + body.value.trim();
+    // Same cap as the server's whatsapp_href (1,500 characters of the body).
+    var b = Array.from(body.value.trim());
+    var bodyText = b.length > 1500 ? b.slice(0, 1500).join('') + '…' : b.join('');
+    var text = 'Can you read this cold email before I send it?\n\nSubject: ' + subj.value.trim() + '\n\n' + bodyText;
     wa.href = 'https://wa.me/?text=' + encodeURIComponent(text);
   });
 })();

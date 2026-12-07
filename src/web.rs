@@ -442,7 +442,7 @@ pub async fn load_sample(State(app): State<Shared>) -> Response {
     let msg = ingest_cv(&app, SAMPLE_CV.to_string()).await;
     Redirect::to(&format!(
         "/background?msg={}",
-        mail::urlencode(&format!("Loaded the sample profile (synthetic). {msg} Add your own email to try a test send."))
+        mail::urlencode(&format!("Loaded the sample profile (synthetic). {msg} Add your own email to try a test email."))
     ))
     .into_response()
 }
@@ -1446,7 +1446,7 @@ pub async fn set_attach(State(app): State<Shared>, Path(id): Path<String>, Form(
 /// Pro: replace the draft with a short follow-up and open it in review.
 pub async fn follow_up(State(app): State<Shared>, Path(id): Path<String>) -> Response {
     if !is_pro(&app) {
-        return Redirect::to("/plan?need=follow-up").into_response();
+        return Redirect::to(&format!("/plan?need=follow-up&next={}", mail::urlencode(&format!("/review?f={id}")))).into_response();
     }
     let (matches, p, facts) = ranked(&app);
     let Some(m) = matches.into_iter().find(|m| m.founder.founder_id == id) else { return err("No such founder.") };
@@ -1520,7 +1520,7 @@ fn first_name_of(full: &str) -> &str {
 
 pub async fn prep(State(app): State<Shared>, headers: axum::http::HeaderMap, Path(id): Path<String>) -> Response {
     if !is_pro(&app) {
-        return Redirect::to("/plan?need=prep").into_response();
+        return Redirect::to(&format!("/plan?need=prep&next={}", mail::urlencode(&format!("/prep/{id}")))).into_response();
     }
     let nav = nav(&app, "people").await;
     let (matches, p, _) = ranked(&app);
@@ -1567,6 +1567,8 @@ struct PlanPage {
     nav: Nav,
     note: String,
     note_err: bool,
+    /// Where the visitor came from (a prep sheet or a draft), to return to after a pass starts.
+    next: String,
     passes: &'static [Pass],
     student: bool,
     email: String,
@@ -1577,6 +1579,8 @@ struct PlanPage {
 
 #[derive(Deserialize, Default)]
 pub struct PlanQuery {
+    #[serde(default)]
+    next: String,
     #[serde(default)]
     err: String,
     #[serde(default)]
@@ -1601,12 +1605,25 @@ pub async fn plan(State(app): State<Shared>, Query(q): Query<PlanQuery>) -> Resp
         (s.profile().email, s.invite_code(), s.redeemed_code(), s.bonus_drafts())
     };
     let note_err = q.err == "1" || q.limit == "1";
-    page(PlanPage { nav, note, note_err, passes: PASSES, student: is_student_email(&email), email, invite_code, redeemed, bonus })
+    let next = safe_next(&q.next);
+    page(PlanPage { nav, note, note_err, next, passes: PASSES, student: is_student_email(&email), email, invite_code, redeemed, bonus })
 }
 
 #[derive(Deserialize)]
 pub struct BuyForm {
     pass: String,
+    #[serde(default)]
+    next: String,
+}
+
+/// Where to go back to after a pass starts: only the call prep sheet or a draft in Review, as a
+/// relative path, so it can never send anyone off-site (audit 2026-12-07d, UI-57).
+pub fn safe_next(next: &str) -> String {
+    let ok = (next.starts_with("/prep/") || next.starts_with("/review?f="))
+        && !next.contains("//")
+        && !next.contains('\\')
+        && next.chars().all(|c| c.is_ascii_graphic());
+    if ok { next.to_string() } else { String::new() }
 }
 
 /// Demo checkout: no money moves. Starts the pass locally and says so on the page.
@@ -1621,6 +1638,10 @@ pub async fn buy_pass(State(app): State<Shared>, Form(f): Form<BuyForm>) -> Resp
         ), false),
         Err(e) => (format!("Could not start the pass: {e}"), true),
     };
+    let next = safe_next(&f.next);
+    if !failed && !next.is_empty() {
+        return Redirect::to(&next).into_response();
+    }
     Redirect::to(&format!("/plan?{}msg={}", if failed { "err=1&" } else { "" }, mail::urlencode(&msg))).into_response()
 }
 
@@ -1884,6 +1905,24 @@ mod tests {
             app.store.lock().unwrap().count_draft().unwrap();
         }
         assert!(matches!(quota_within_5s(&app), Err(NoDraft::Limit)));
+    }
+
+    #[test]
+    fn return_paths_stay_on_site() {
+        assert_eq!(safe_next("/prep/clueso--akash-anand"), "/prep/clueso--akash-anand");
+        assert_eq!(safe_next("/review?f=clueso--akash-anand"), "/review?f=clueso--akash-anand");
+        for bad in ["https://evil.example", "//evil.example", "/prep//evil.example", "/\\evil.example", "/settings", "/prep/a b", "javascript:alert(1)", ""] {
+            assert_eq!(safe_next(bad), "", "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn whatsapp_link_caps_the_body() {
+        let long = "क".repeat(5_000);
+        let href = draft::whatsapp_href("Hi", &long);
+        assert!(href.starts_with("https://wa.me/?text="));
+        assert!(href.len() < 1_500 * 9 + 400, "{}", href.len());
+        assert!(!draft::whatsapp_href("Hi", "Short body").contains("%E2%80%A6"), "no ellipsis on a short body");
     }
 
     #[test]

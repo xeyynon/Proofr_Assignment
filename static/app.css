@@ -40,7 +40,7 @@ html[data-nav="rail"] .shell { grid-template-columns: var(--side-w-rail) minmax(
 .brand { font-size: 1.05rem; font-weight: 800; letter-spacing: -0.02em; color: var(--text-primary); text-decoration: none; white-space: nowrap; }
 .brand { display: flex; align-items: center; gap: var(--s2); line-height: 1.15; }
 .brand-text { display: grid; }
-.brand-sub { font-size: 0.72rem; font-weight: 500; letter-spacing: 0; color: var(--text-secondary); white-space: normal; }
+.brand-sub { font-size: 0.8rem; font-weight: 500; letter-spacing: 0; color: var(--text-secondary); white-space: normal; }
 /* Logo: the syllable सं from संजोग, its dot the lucky point (concept 3, owner's pick 2026-12-07) */
 .logo { width: 32px; height: 32px; flex-shrink: 0; }
 .logo-tile { fill: var(--text-primary); }
@@ -209,7 +209,7 @@ textarea { resize: vertical; }
 .plan-name { color: var(--text-primary); font-weight: 650; }
 .meter { display: block; height: 6px; border-radius: 3px; background: var(--surface-sunk); overflow: hidden; margin-top: 2px; }
 .meter > span { display: block; height: 100%; background: var(--text-primary); }
-.pro-tag { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.02em; color: var(--select-ring); margin-left: var(--s1); }
+.pro-tag { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.02em; color: var(--select-ring); margin-left: var(--s1); }
 
 /* Drawer (profile) */
 .drawer {
@@ -451,13 +451,14 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 /* Action bar as one even row: edit buttons left, the send button right; the recipient line sits under them. */
 .draft-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .draft-actions .edit-group { grid-column: 1; grid-row: 1; }
-.draft-actions .send-row { display: contents; }
-.draft-actions .send-row .btn.primary { grid-column: 2; grid-row: 1; }
-.draft-actions .send-row .caption-1 { grid-column: 1 / -1; grid-row: 2; }
-.draft-actions .send-row .check { grid-column: 1 / -1; grid-row: 3; }
+/* Send row in reading order (audit 2026-12-07d, UI-54/76): who it goes to, the confirm box that gates
+   it, then the button, so tab order matches what the eye sees. */
+.draft-actions .send-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s4); margin-top: var(--s4); padding-top: var(--s4); box-shadow: 0 -1px 0 var(--border-subtle); }
+.draft-actions .send-row .caption-1 { flex: 1 1 20rem; }
+.draft-actions .share-friend { grid-column: 1 / -1; margin: var(--s3) 0 0; }
 @media (max-width: 1000px) {
   .draft-actions { grid-template-columns: 1fr; }
-  .draft-actions .send-row .btn.primary { grid-column: 1; grid-row: 4; justify-self: start; }
+  .draft-actions .send-row .btn.primary { width: 100%; }
 }
 
 /* Menu as a proper list (owner: "Settings should be inside the hamburger, and the logout option too", 2026-12-07) */
@@ -564,10 +565,10 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 .cg-table tfoot th, .cg-table tfoot td { font-weight: 700; box-shadow: inset 0 1px 0 var(--border-subtle); }
 .score-steps { margin: var(--s3) 0 0; padding-left: 1.2em; display: grid; gap: var(--s1); font-size: 0.92rem; }
 .score-steps .num { font-weight: 600; }
-.score-parts { display: block; margin-top: var(--s1); font-size: 0.75rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; line-height: 1.3; }
+.score-parts { display: block; margin-top: var(--s1); font-size: 0.8rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; line-height: 1.3; }
 .score-parts > span { display: block; white-space: nowrap; }
 /* Phones: the score column widens a little so "Company 100" never runs into the name (measured at 390 px). */
-@media (max-width: 760px) { .person { grid-template-columns: auto 4.6rem minmax(0, 1fr); } .score-parts { font-size: 0.72rem; } }
+@media (max-width: 760px) { .person { grid-template-columns: auto 4.6rem minmax(0, 1fr); } .score-parts { font-size: 0.8rem; } }
 
 .keys-dialog {
   width: min(560px, calc(100vw - 2 * var(--s4))); max-height: min(80vh, 640px); overflow-y: auto; overscroll-behavior: contain;
@@ -610,3 +611,12 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
   .share-friend a { display: inline-block; min-height: 44px; line-height: 44px; }
   .margin .sources a { display: inline-block; min-height: 44px; line-height: 44px; }
 }
+
+/* Audit 2026-12-07d: the letter and the fact check stop growing past the screen on desktop (UI-52). */
+@media (min-width: 1001px) {
+  .letter textarea { max-height: 70vh; overflow: auto; }
+  .margin { max-height: 70vh; }
+  .margin-scroll { overflow-y: auto; }
+}
+.letter .meter-line { margin: var(--s2) 0 0; }
+.page-head #see-people .btn { margin-top: var(--s4); }
