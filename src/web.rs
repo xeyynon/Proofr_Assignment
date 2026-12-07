@@ -12,11 +12,12 @@ use axum::Form;
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 pub struct App {
     pub pool: Pool,
-    pub store: Mutex<Store>,
+    /// One database, or one per private space on the hosted demo (see auth.rs).
+    pub store: crate::auth::Stores,
     pub llm: Llm,
     pub mailer: mail::Mailer,
     /// True while the local model is reading a CV in the background.
@@ -57,6 +58,8 @@ pub struct Nav {
     pub drafts_pct: i64,
     pub sample: bool,
     pub public_demo: bool,
+    /// Who is signed in on the hosted demo (an email or "Demo account"); empty on a local copy.
+    pub signed_in: String,
 }
 
 /// A hosted copy shared by everyone with the link (env PUBLIC_DEMO=true): sample profile only,
@@ -89,6 +92,7 @@ pub(crate) async fn nav(app: &App, active: &'static str) -> Nav {
         drafts_pct: (used * 100 / limit.max(1)).min(100),
         sample: app.store.lock().unwrap().is_sample(),
         public_demo: public_demo(),
+        signed_in: crate::auth::current_label(),
     }
 }
 
@@ -275,7 +279,7 @@ pub async fn cv_file(State(app): State<Shared>) -> Response {
 }
 
 pub async fn upload_cv(State(app): State<Shared>, mut mp: Multipart) -> Response {
-    if public_demo() {
+    if public_demo() && !crate::auth::in_private_space() {
         return Redirect::to(&format!("/background?msg={}", mail::urlencode(PUBLIC_DEMO_MSG))).into_response();
     }
     let mut text = String::new();
@@ -525,7 +529,7 @@ pub struct ProfileForm {
 }
 
 pub async fn save_profile(State(app): State<Shared>, Form(f): Form<ProfileForm>) -> Response {
-    if public_demo() {
+    if public_demo() && !crate::auth::in_private_space() {
         return Redirect::to(&format!("/background?msg={}", mail::urlencode(PUBLIC_DEMO_MSG))).into_response();
     }
     if let Err(e) = apply_profile(&app, &f) {
@@ -579,7 +583,7 @@ fn chips(app: &App) -> Response {
 }
 
 pub async fn add_fact(State(app): State<Shared>, Form(f): Form<AddFact>) -> Response {
-    if public_demo() {
+    if public_demo() && !crate::auth::in_private_space() {
         return err(PUBLIC_DEMO_MSG);
     }
     if GROUPS.iter().any(|(k, _)| *k == f.fact_type) {
@@ -1644,7 +1648,7 @@ mod tests {
     fn test_app() -> Arc<App> {
         Arc::new(App {
             pool: Pool::default(),
-            store: Mutex::new(Store::open(":memory:").unwrap()),
+            store: crate::auth::Stores::new(Store::open(":memory:").unwrap()),
             llm: Llm::from_env(),
             mailer: mail::Mailer::from_env(),
             reading: AtomicBool::new(false),

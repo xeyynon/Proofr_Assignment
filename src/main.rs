@@ -12,15 +12,16 @@ mod board;
 mod onboard;
 mod settings;
 mod google;
+mod auth;
 
 use axum::routing::{get, post};
-use axum::{extract::DefaultBodyLimit, Router};
+use axum::{extract::DefaultBodyLimit, response::Redirect, Router};
 use axum::extract::Request;
 use axum::http::{header, Method, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use tower_http::services::ServeDir;
 
 #[tokio::main]
@@ -32,15 +33,11 @@ async fn main() -> anyhow::Result<()> {
     let store = store::Store::open(&db_path)?;
     let app = Arc::new(web::App {
         pool,
-        store: Mutex::new(store),
+        store: auth::Stores::new(store),
         llm: llm::Llm::from_env(),
         mailer: mail::Mailer::from_env(),
         reading: std::sync::atomic::AtomicBool::new(false),
     });
-    // A public demo starts on the synthetic sample, so a visitor never needs to add personal data.
-    if web::public_demo() && app.store.lock().unwrap().profile().name.is_empty() {
-        let _ = web::load_sample(axum::extract::State(app.clone())).await;
-    }
     println!(
         "pool: {} companies, {} founders, {} facts, {} email candidates; demo mode: {}",
         app.pool.companies.len(),
@@ -83,6 +80,7 @@ async fn main() -> anyhow::Result<()> {
         .merge(onboard::routes())
         .merge(settings::routes())
         .merge(google::routes())
+        .merge(auth::routes())
         .nest_service("/static", ServeDir::new(root.join("static")))
         .layer(DefaultBodyLimit::max(6 * 1024 * 1024))
         .layer(middleware::from_fn(local_only))
@@ -113,8 +111,19 @@ async fn local_only(req: Request, next: Next) -> Response {
     if !allowed {
         return (StatusCode::FORBIDDEN, "Sanjog only accepts requests from its own pages on this computer.").into_response();
     }
-    let is_static = req.uri().path().starts_with("/static/");
-    let mut res = next.run(req).await;
+    let path = req.uri().path().to_string();
+    let is_static = path.starts_with("/static/");
+    // The hosted demo: every request runs in its visitor's private space; without a session,
+    // only the sign-in, privacy, static and health paths open (see auth.rs).
+    let mut res = if web::public_demo() {
+        match auth::session_user(req.headers()) {
+            Some(key) => auth::USER.scope(key, next.run(req)).await,
+            None if auth::is_open_path(&path) => next.run(req).await,
+            None => Redirect::to("/signin").into_response(),
+        }
+    } else {
+        next.run(req).await
+    };
     if is_static {
         // Revalidate CSS and JS on every load (a cheap 304 via the ETag), so an update is never
         // hidden behind a stale cached stylesheet.

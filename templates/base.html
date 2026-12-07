@@ -62,14 +62,19 @@
       </select>
     </label>
     <div class="menu-logout">
+      {% if !nav.signed_in.is_empty() %}
+      <p class="caption-1">Signed in as <b>{{ nav.signed_in }}</b></p>
+      <form action="/auth/logout" method="post"><button class="menu-row" type="submit"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 2.5h-3v11h3 M10 5l3 3-3 3 M13 8H6"/></svg>Log out</button></form>
+      {% else %}
       <button class="menu-row" type="button" disabled aria-describedby="logout-why"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 2.5h-3v11h3 M10 5l3 3-3 3 M13 8H6"/></svg>Log out</button>
       <p class="caption-1" id="logout-why">No account to log out of: Sanjog runs on this computer and your data stays here. To remove it, use <a href="/settings#set-data">Delete my data</a> in Settings.</p>
+      {% endif %}
     </div>
     </div>
   </div>
 </header>
 <div id="alerts" class="alerts" role="alert" aria-live="assertive"></div>
-{% if nav.public_demo %}<div class="sample-banner" role="note"><span><b>Public demo.</b> Shared by everyone with this link and reset when the server restarts. It uses the synthetic "Asha Test" profile and template mode (no AI model on this free server); nothing is ever emailed. To use your own CV, the local model and Gmail, <a href="https://github.com/xeyynon/Proofr_Assignment#run-it">run it on your computer</a>.</span></div>
+{% if nav.public_demo %}<div class="sample-banner" role="note"><span><b>Hosted demo.</b> Your space is private to {% if nav.signed_in.is_empty() %}you{% else %}{{ nav.signed_in }}{% endif %} and is deleted when this free server restarts. Template mode (no AI model here); nothing is ever emailed. For the local model and Gmail, <a href="https://github.com/xeyynon/Proofr_Assignment#run-it">run it on your computer</a>.</span>{% if nav.sample %}<form action="/data/delete" method="post"><button class="btn small" type="submit">Clear the sample and use my own</button></form>{% endif %}</div>
 {% else if nav.sample %}<div class="sample-banner" role="note"><span><b>Sample profile.</b> You are looking at "Asha Test", a synthetic profile, not a real person.</span><form action="/data/delete" method="post"><button class="btn small" type="submit">Clear it and use my own</button></form></div>{% endif %}
 <main>
 {% block main %}{% endblock %}

@@ -19,9 +19,9 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
-const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
-const USERINFO_URL: &str = "https://openidconnect.googleapis.com/v1/userinfo";
+pub(crate) const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
+pub(crate) const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
+pub(crate) const USERINFO_URL: &str = "https://openidconnect.googleapis.com/v1/userinfo";
 const REVOKE_URL: &str = "https://oauth2.googleapis.com/revoke";
 const GMAIL_SEND_URL: &str = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send";
 const EVENTS_URL: &str = "https://www.googleapis.com/calendar/v3/calendars/primary/events?conferenceDataVersion=1";
@@ -51,7 +51,7 @@ pub fn redirect_uri() -> String {
     std::env::var("GOOGLE_REDIRECT_URI").unwrap_or_else(|_| "http://localhost:8080/oauth/google/callback".into())
 }
 
-fn env_nonempty(k: &str) -> Option<String> {
+pub(crate) fn env_nonempty(k: &str) -> Option<String> {
     std::env::var(k).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
 }
 
@@ -87,12 +87,12 @@ pub fn routes() -> Router<Shared> {
 
 // ---------- small helpers (no extra crates) ----------
 
-fn now_secs() -> u64 {
+pub(crate) fn now_secs() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
 /// `n` random bytes from the OS, hex-encoded (the app runs in Linux Docker).
-fn random_hex(n: usize) -> anyhow::Result<String> {
+pub(crate) fn random_hex(n: usize) -> anyhow::Result<String> {
     use std::io::Read;
     let mut buf = vec![0u8; n];
     std::fs::File::open("/dev/urandom")?.read_exact(&mut buf)?;
@@ -118,17 +118,17 @@ pub fn base64url(data: &[u8]) -> String {
     out
 }
 
-fn form_body(pairs: &[(&str, &str)]) -> String {
+pub(crate) fn form_body(pairs: &[(&str, &str)]) -> String {
     pairs.iter().map(|(k, v)| format!("{}={}", urlencode(k), urlencode(v))).collect::<Vec<_>>().join("&")
 }
 
-fn http() -> &'static reqwest::Client {
+pub(crate) fn http() -> &'static reqwest::Client {
     static C: OnceLock<reqwest::Client> = OnceLock::new();
     C.get_or_init(|| reqwest::Client::builder().timeout(std::time::Duration::from_secs(20)).build().unwrap_or_default())
 }
 
 /// POST a form and parse the JSON answer. Errors name only the status and Google's `error` code.
-async fn post_form(url: &str, body: String) -> anyhow::Result<Value> {
+pub(crate) async fn post_form(url: &str, body: String) -> anyhow::Result<Value> {
     let res = http()
         .post(url)
         .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
@@ -139,7 +139,7 @@ async fn post_form(url: &str, body: String) -> anyhow::Result<Value> {
     read_json(res).await
 }
 
-async fn read_json(res: reqwest::Response) -> anyhow::Result<Value> {
+pub(crate) async fn read_json(res: reqwest::Response) -> anyhow::Result<Value> {
     let code = res.status();
     let v: Value = res.json().await.unwrap_or(Value::Null);
     if !code.is_success() {
@@ -165,13 +165,13 @@ fn settings_msg(msg: &str) -> Response {
 
 // ---------- OAuth state ----------
 
-fn states() -> &'static Mutex<HashMap<String, u64>> {
+pub(crate) fn states() -> &'static Mutex<HashMap<String, u64>> {
     static S: OnceLock<Mutex<HashMap<String, u64>>> = OnceLock::new();
     S.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
 /// Remember a new state for 10 minutes, dropping expired ones (and everything if flooded).
-fn put_state(map: &mut HashMap<String, u64>, state: &str, now: u64) {
+pub(crate) fn put_state(map: &mut HashMap<String, u64>, state: &str, now: u64) {
     map.retain(|_, exp| *exp > now);
     if map.len() >= 100 {
         map.clear();
@@ -180,7 +180,7 @@ fn put_state(map: &mut HashMap<String, u64>, state: &str, now: u64) {
 }
 
 /// Exact match, unexpired, single use: the state is removed whether or not it is still valid.
-fn take_state(map: &mut HashMap<String, u64>, state: &str, now: u64) -> bool {
+pub(crate) fn take_state(map: &mut HashMap<String, u64>, state: &str, now: u64) -> bool {
     if state.is_empty() {
         return false;
     }
@@ -692,7 +692,7 @@ mod tests {
     fn app() -> App {
         App {
             pool: crate::pool::Pool::default(),
-            store: Mutex::new(crate::store::Store::open(":memory:").unwrap()),
+            store: crate::auth::Stores::new(crate::store::Store::open(":memory:").unwrap()),
             llm: crate::llm::Llm::from_env(),
             mailer: mail::Mailer::from_env(),
             reading: std::sync::atomic::AtomicBool::new(false),
