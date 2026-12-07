@@ -19,15 +19,9 @@
       </label>
       {% if p.cv_chars > 0 %}<p class="caption-1">A CV is stored ({{ p.cv_chars }} characters). Reading a new one replaces the facts taken from the old one.</p>{% endif %}
       {% include "cv_file.html" %}
-      <button class="btn {% if n_facts == 0 %}primary{% endif %}" type="submit">Read my CV</button>
+      {% include "read_cv_btn.html" %}
     </form>
-    {% if n_facts == 0 %}
-    <form class="sample-start" action="/background/sample" method="post">
-      <span class="secondary">No CV to hand?</span>
-      <button class="btn" type="submit">Try with a sample profile</button>
-      <span class="caption-1">Loads a synthetic profile, clearly labelled, so you can see the whole flow.</span>
-    </form>
-    {% endif %}
+    {% include "sample_start.html" %}
 
     <form class="panel" id="profile-form" action="/background/profile" method="post">
       <h2>About you</h2>
@@ -87,7 +81,8 @@
       <input name="value" required placeholder="IIT Kanpur" aria-label="Fact">
       <button class="btn" type="submit">Add fact</button>
     </form>
-    {% if n_facts > 0 %}<a class="btn primary wide" href="/people">See founders ranked for me</a>{% endif %}
+    {% include "see_people.html" %}
+    <p id="fact-status" class="sr-only" role="status"></p>
   </aside>
 </div>
 {% endblock %}

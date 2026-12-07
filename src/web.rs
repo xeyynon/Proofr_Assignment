@@ -200,6 +200,8 @@ struct BackgroundPage {
     cv_name: String,
     cv_kb: i64,
     cv_uploaded: String,
+    /// False on the full page; true in htmx responses, which also refresh the call to action (audit F19).
+    oob: bool,
 }
 
 /// Size in KB, rounded up so a small file is not shown as 0 KB.
@@ -212,6 +214,7 @@ fn kb(size: i64) -> i64 {
 struct Chips {
     groups: Vec<FactGroup>,
     n_facts: usize,
+    oob: bool,
 }
 
 #[derive(Deserialize, Default)]
@@ -229,7 +232,7 @@ pub async fn background(State(app): State<Shared>, Query(q): Query<Msg>) -> Resp
     let n_facts = facts.len();
     let reading = app.reading.load(Ordering::SeqCst);
     let (cv_name, cv_kb, cv_uploaded) = cv.map(|m| (m.filename, kb(m.size), m.uploaded_at)).unwrap_or_default();
-    page(BackgroundPage { nav, p, groups: groups(facts), msg: q.msg, n_facts, reading, cv_name, cv_kb, cv_uploaded })
+    page(BackgroundPage { nav, p, groups: groups(facts), msg: q.msg, n_facts, reading, cv_name, cv_kb, cv_uploaded, oob: false })
 }
 
 /// Keep only [A-Za-z0-9._-], at most 80 characters; empty becomes `fallback`.
@@ -454,13 +457,14 @@ struct LiveChips {
     groups: Vec<FactGroup>,
     n_facts: usize,
     reading: bool,
+    oob: bool,
 }
 
 /// Polled while the model reads a CV; stops polling once it is done.
 pub async fn live_chips(State(app): State<Shared>) -> Response {
     let facts = app.store.lock().unwrap().facts();
     let n_facts = facts.len();
-    page(LiveChips { groups: groups(facts), n_facts, reading: app.reading.load(Ordering::SeqCst) })
+    page(LiveChips { groups: groups(facts), n_facts, reading: app.reading.load(Ordering::SeqCst), oob: true })
 }
 
 #[derive(Deserialize)]
@@ -530,7 +534,7 @@ pub struct AddFact {
 fn chips(app: &App) -> Response {
     let facts = app.store.lock().unwrap().facts();
     let n_facts = facts.len();
-    page(Chips { groups: groups(facts), n_facts })
+    page(Chips { groups: groups(facts), n_facts, oob: true })
 }
 
 pub async fn add_fact(State(app): State<Shared>, Form(f): Form<AddFact>) -> Response {

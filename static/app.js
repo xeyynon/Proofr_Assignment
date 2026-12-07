@@ -135,6 +135,32 @@
     });
   });
 
+  // Fact list: say what changed in one short status line instead of re-reading the whole list,
+  // and keep focus in the list after a removal (audit F23, F10).
+  var factMsg = "", factIndex = -1;
+  document.addEventListener("htmx:beforeRequest", function (e) {
+    var el = e.detail.elt;
+    if (el.matches && el.matches("#chips button.x")) {
+      factMsg = "Removed " + (el.getAttribute("aria-label") || "").replace(/^Remove /, "");
+      factIndex = Array.prototype.indexOf.call(document.querySelectorAll("#chips button.x"), el);
+    } else if (el.matches && el.matches("form.add-fact")) {
+      var v = el.querySelector("input[name=value]");
+      factMsg = v && v.value.trim() ? "Added " + v.value.trim() : "";
+      factIndex = -1;
+    }
+  });
+  document.addEventListener("htmx:afterSwap", function (e) {
+    if (!e.detail.target || e.detail.target.id !== "chips" || !factMsg) return;
+    var s = document.getElementById("fact-status");
+    if (s) s.textContent = factMsg;
+    if (factIndex >= 0) {
+      var xs = document.querySelectorAll("#chips button.x");
+      var next = xs[Math.min(factIndex, xs.length - 1)] || document.querySelector(".add-fact input[name=value]");
+      if (next) next.focus();
+    }
+    factMsg = ""; factIndex = -1;
+  });
+
   // Errors from htmx calls show in one alert region instead of vanishing (audit F12).
   document.addEventListener("htmx:responseError", function (e) {
     var box = document.getElementById("alerts");

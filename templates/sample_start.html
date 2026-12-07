@@ -1,0 +1,7 @@
+<div id="sample-start"{% if oob %} hx-swap-oob="true"{% endif %}>{% if n_facts == 0 %}
+<form class="sample-start" action="/background/sample" method="post">
+  <span class="secondary">No CV to hand?</span>
+  <button class="btn" type="submit">Try with a sample profile</button>
+  <span class="caption-1">Loads a synthetic profile, clearly labelled, so you can see the whole flow.</span>
+</form>
+{% endif %}</div>
