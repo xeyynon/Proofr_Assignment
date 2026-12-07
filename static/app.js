@@ -453,3 +453,42 @@ document.addEventListener("click", function (e) {
   input.dispatchEvent(new Event("input", { bubbles: true }));
   input.focus();
 });
+
+// "Read my CV" with no file and no pasted text: say so next to the form, in the error colour,
+// instead of a trip to the server and a grey notice at the top (owner's report, 2026-12-07).
+(function () {
+  var MIN = 40; // the server's minimum, in characters of pasted text
+  function parts(form) {
+    return { file: form.querySelector("input[type=file][name=cv]"), text: form.querySelector("textarea[name=cv_text]"), box: form.querySelector("#cv-error") };
+  }
+  function clear(form) {
+    var p = parts(form);
+    if (p.box) { p.box.hidden = true; p.box.textContent = ""; }
+    [p.file, p.text].forEach(function (el) { if (el) el.removeAttribute("aria-invalid"); });
+  }
+  document.addEventListener("submit", function (e) {
+    var form = e.target;
+    if (!form || form.id !== "cv-form") return;
+    var p = parts(form);
+    var hasFile = p.file && p.file.files && p.file.files.length > 0;
+    var pasted = p.text ? p.text.value.trim().length : 0;
+    if (hasFile || pasted >= MIN) { clear(form); return; }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    var msg = pasted > 0
+      ? "That is too short to read. Paste a few more lines (education, work, skills), or choose a PDF or .txt file."
+      : "Choose your CV as a PDF or .txt file, or paste your profile text, then press Read my CV.";
+    if (p.box) {
+      p.box.innerHTML = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z M8 6.5v3.2 M8 11.6v.1"/></svg><span></span>';
+      p.box.lastChild.textContent = msg;
+      p.box.hidden = false;
+    }
+    if (p.file) p.file.setAttribute("aria-invalid", "true");
+    if (p.text) p.text.setAttribute("aria-invalid", "true");
+    var btn = form.querySelector("button[type=submit]");
+    if (btn) btn.removeAttribute("aria-busy");
+    (pasted > 0 && p.text ? p.text : p.file || form).focus();
+  }, true);
+  document.addEventListener("change", function (e) { var f = e.target.closest && e.target.closest("#cv-form"); if (f) clear(f); });
+  document.addEventListener("input", function (e) { var f = e.target.closest && e.target.closest("#cv-form"); if (f && e.target.name === "cv_text" && e.target.value.trim().length >= MIN) clear(f); });
+})();

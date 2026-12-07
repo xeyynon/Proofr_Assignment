@@ -528,3 +528,10 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 .people-rest { gap: 0; background: var(--surface-card); border-radius: var(--radius-card); overflow: hidden; }
 .people-rest .person { border-radius: 0; }
 .people-rest .person + .person { box-shadow: 0 -1px 0 var(--border-subtle); }
+
+/* Errors read as errors: the warn ink, an outline and an icon, never colour alone (2026-12-07). */
+.notice.is-error { display: flex; gap: var(--s2); align-items: flex-start; color: var(--status-warn-ink); border: 1px solid var(--status-warn-ink); font-weight: 600; }
+.notice.is-error .icon { flex-shrink: 0; margin-top: 0.15em; }
+.field-error { display: flex; gap: var(--s2); align-items: flex-start; margin: 0 0 var(--s3); color: var(--status-warn-ink); font-weight: 600; font-size: 0.95rem; }
+.field-error[hidden] { display: none; }
+#cv-form [aria-invalid="true"] { border-color: var(--status-warn-ink); outline: 2px solid var(--status-warn-ink); outline-offset: 2px; }

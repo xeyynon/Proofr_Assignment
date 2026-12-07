@@ -208,6 +208,8 @@ struct BackgroundPage {
     p: Profile,
     groups: Vec<FactGroup>,
     msg: String,
+    /// The message is an error (shown in the error colour, announced as an alert).
+    err: bool,
     n_facts: usize,
     reading: bool,
     /// The stored CV file, if any: name, size in KB (rounded up) and when it was uploaded.
@@ -235,6 +237,9 @@ struct Chips {
 pub struct Msg {
     #[serde(default)]
     msg: String,
+    /// "1" when the message reports a problem, so it shows as an error, not as news.
+    #[serde(default)]
+    err: String,
 }
 
 pub async fn background(State(app): State<Shared>, Query(q): Query<Msg>) -> Response {
@@ -246,7 +251,7 @@ pub async fn background(State(app): State<Shared>, Query(q): Query<Msg>) -> Resp
     let n_facts = facts.len();
     let reading = app.reading.load(Ordering::SeqCst);
     let (cv_name, cv_kb, cv_uploaded) = cv.map(|m| (m.filename, kb(m.size), m.uploaded_at)).unwrap_or_default();
-    page(BackgroundPage { nav, p, groups: groups(facts), msg: q.msg, n_facts, reading, cv_name, cv_kb, cv_uploaded, oob: false })
+    page(BackgroundPage { nav, p, groups: groups(facts), msg: q.msg, err: q.err == "1", n_facts, reading, cv_name, cv_kb, cv_uploaded, oob: false })
 }
 
 /// Keep only [A-Za-z0-9._-], at most 80 characters; empty becomes `fallback`.
@@ -280,7 +285,7 @@ pub async fn cv_file(State(app): State<Shared>) -> Response {
 
 pub async fn upload_cv(State(app): State<Shared>, mut mp: Multipart) -> Response {
     if public_demo() && !crate::auth::in_private_space() {
-        return Redirect::to(&format!("/background?msg={}", mail::urlencode(PUBLIC_DEMO_MSG))).into_response();
+        return Redirect::to(&format!("/background?err=1&msg={}", mail::urlencode(PUBLIC_DEMO_MSG))).into_response();
     }
     let mut text = String::new();
     let mut answers: HashMap<String, String> = HashMap::new();
@@ -291,7 +296,7 @@ pub async fn upload_cv(State(app): State<Shared>, mut mp: Multipart) -> Response
             Ok(Some(field)) => field,
             Ok(None) => break,
             // Usually the 6 MB body limit cutting the upload off.
-            Err(_) => return Redirect::to("/background?msg=That+upload+could+not+be+read.+Files+must+be+under+5+MB.").into_response(),
+            Err(_) => return Redirect::to("/background?err=1&msg=That+upload+could+not+be+read.+Files+must+be+under+5+MB.").into_response(),
         };
         let name = field.name().unwrap_or("").to_string();
         let original_name = field.file_name().unwrap_or("").to_string();
@@ -299,19 +304,19 @@ pub async fn upload_cv(State(app): State<Shared>, mut mp: Multipart) -> Response
         let Ok(bytes) = field.bytes().await else { continue };
         if name == "cv" && !bytes.is_empty() {
             if bytes.len() > 5 * 1024 * 1024 {
-                return Redirect::to("/background?msg=That+file+is+over+5+MB.").into_response();
+                return Redirect::to("/background?err=1&msg=That+file+is+over+5+MB.").into_response();
             }
             if file_name.ends_with(".pdf") || bytes.starts_with(b"%PDF") {
                 let b = bytes.to_vec();
                 match tokio::task::spawn_blocking(move || extract::pdf_to_text(&b)).await {
                     Ok(Ok(t)) => text.push_str(&t),
-                    _ => return Redirect::to("/background?msg=Could+not+read+text+from+that+PDF.+Is+it+a+scan%3F+Paste+the+text+instead.").into_response(),
+                    _ => return Redirect::to("/background?err=1&msg=Could+not+read+text+from+that+PDF.+Is+it+a+scan%3F+Paste+the+text+instead.").into_response(),
                 }
                 file = Some((safe_filename(&original_name, "cv.pdf"), "application/pdf".into(), bytes.to_vec()));
             } else {
                 // Word files and other binaries would turn into garbage text and replace the CV.
                 if bytes.contains(&0u8) || std::str::from_utf8(&bytes).is_err() {
-                    return Redirect::to("/background?msg=Sanjog+reads+PDF+and+plain-text+CVs.+Save+it+as+a+PDF%2C+or+paste+the+text.").into_response();
+                    return Redirect::to("/background?err=1&msg=Sanjog+reads+PDF+and+plain-text+CVs.+Save+it+as+a+PDF%2C+or+paste+the+text.").into_response();
                 }
                 text.push_str(&String::from_utf8_lossy(&bytes));
                 if file_name.ends_with(".txt") {
@@ -352,7 +357,7 @@ pub async fn upload_cv(State(app): State<Shared>, mut mp: Multipart) -> Response
         let _ = apply_profile(&app, &f);
     }
     if text.trim().len() < 40 {
-        return Redirect::to("/background?msg=Add+a+CV+PDF+or+paste+at+least+a+few+lines+of+profile+text.").into_response();
+        return Redirect::to("/background?err=1&msg=Add+a+CV+PDF+or+paste+at+least+a+few+lines+of+profile+text.").into_response();
     }
     let mut dropped_file = String::new();
     {

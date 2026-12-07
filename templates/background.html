@@ -5,20 +5,21 @@
   <h1>Your background</h1>
   <p class="lede">Add your CV and answer three questions. The tool reads out the facts it will match founders on, and only those facts can appear in an email.</p>
 </div>
-{% if !msg.is_empty() %}<p class="notice" role="status">{{ msg }}</p>{% endif %}
+{% if !msg.is_empty() %}{% if err %}<p class="notice is-error" role="alert"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z M8 6.5v3.2 M8 11.6v.1"/></svg><span>{{ msg }}</span></p>{% else %}<p class="notice" role="status">{{ msg }}</p>{% endif %}{% endif %}
 <div class="two-col">
   <section>
     <form class="panel" id="cv-form" action="/background/cv" method="post" enctype="multipart/form-data">
       <h2>CV</h2>
       <label class="field">CV as PDF
         <span class="hint">Text-based PDF, up to 5 MB. Scans cannot be read.</span>
-        <input type="file" name="cv" accept=".pdf,.txt,application/pdf,text/plain">
+        <input type="file" name="cv" accept=".pdf,.txt,application/pdf,text/plain" aria-describedby="cv-error">
       </label>
       <label class="field">Or paste your profile text
         <textarea name="cv_text" rows="5" placeholder="Education, work, projects, skills"></textarea>
       </label>
       {% if p.cv_chars > 0 %}<p class="caption-1">A CV is stored ({{ p.cv_chars }} characters). Reading a new one replaces the facts taken from the old one.</p>{% endif %}
       {% include "cv_file.html" %}
+      <p class="field-error" id="cv-error" role="alert" hidden></p>
       {% include "read_cv_btn.html" %}
     </form>
     {% include "sample_start.html" %}
