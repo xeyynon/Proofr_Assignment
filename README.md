@@ -6,6 +6,8 @@
 
 A cold-email tool for reaching founders of Indian startups, built for the Proofr founding-engineer assignment (reference product: [Mapped](https://mpped.com)).
 
+**Live demo: https://sanjog.onrender.com** (choose "Continue with a demo account"; the free server can take about a minute to wake). The version submitted to Proofr is tagged [`submission-2026-12-07`](https://github.com/xeyynon/Proofr_Assignment/tree/submission-2026-12-07); later commits are improvements made after submitting.
+
 You add your CV and answer three questions. The tool ranks founders by what you have in common and how well their company fits you. It then drafts a short email that may only state facts it has a source for, and a checker flags any sentence it cannot back. You edit, send a test to yourself, and track what happens next. **It never emails a founder**: in demo mode the server rewrites every recipient to your own address.
 
 | Ranked founders, with a profile open | Review: the email and its fact check |
@@ -31,7 +33,7 @@ The app listens on this computer only (`127.0.0.1:8080`): open it as `http://loc
 
 ## Public demo (hosted)
 
-`render.yaml` deploys a shared demo on Render's free plan with `PUBLIC_DEMO=true`. That mode is safe to share: it starts on the synthetic "Asha Test" profile, refuses CV uploads and personal details, turns Gmail and SMTP off, forces demo mode on, and runs in template mode because the free server has no room for the model. It is shared by everyone with the link and resets when the server restarts or sleeps. For your own CV, the local model and Gmail, run it on your computer as above.
+`render.yaml` deploys the demo on Render's free plan with `PUBLIC_DEMO=true`. Visitors **sign in with Google** (name and email only, never Gmail or Calendar) or **continue with a demo account** that starts on the synthetic "Asha Test" profile. Each visitor gets a **private space** (an in-memory database) that is deleted when the server restarts or sleeps, and a free demo pass, so every feature is on. Gmail, SMTP and the model are off there (template mode), and nothing is ever emailed. For your own Gmail and the local model, run it on your computer as above. Note: a blueprint added from a public repo URL does not auto-deploy on push; use Render's "Manual Deploy".
 
 ## Connect Gmail and Google Calendar (optional)
 
@@ -68,11 +70,16 @@ Then:
 |---|---|
 | 1. Background | PDF or pasted text → text → facts. Rules match every school, company, place and interest in the founder pool, plus a skill list; the local model adds more when it is running and is kept only if its words appear in the CV. You correct the facts on screen. |
 | 2. People | Every founder gets two scores: **A**, how well the company fits you (sector, stage, city, interests), and **B**, the founder's reason to care (skills their company needs plus **rarity-weighted common ground**, `Σ w_type · ln(N / n_k)`). The final score is the harmonic mean `2AB / (A + B)`, so both must be high. |
-| 3. Profile | Founder background, company card and email status. Every fact carries a numbered footnote to the page it came from. |
+| 3. Profile | Founder background, company card and email status. Every fact carries a numbered footnote to the page it came from. **How the score is worked out** lists each shared item with its weight, how many founders share it and its contribution, step by step down to the score. |
 | 4. Review and send | The draft is built only from stored facts. The checker splits it into sentences and flags any name or number that no fact supports, and a flagged draft cannot be sent until you edit it or confirm it. The model can rewrite a draft, but a rewrite that fails the check falls back to the template. |
 | 5. Track | A kanban board: Drafted → Sent → Replied → Call booked → Closed. Drag a card, or use its "Move to" control with the keyboard. Each founder has a timeline of what happened and when the follow-up is due. A table view and CSV export are one click away. |
 
 **Beyond Mapped**
+- **Sources on every claim:** each backed sentence in the fact check carries numbered citations to the page it came from, with a Sources list. Clicking a claim highlights its sentence in the letter.
+- **Before you send:** reminders for an unfilled name, a repeat send, a co-founder already contacted, and things that may trip spam filters (a fake "Re:", ALL CAPS, "!!", many links). A depth line counts the rare and common shared facts the draft uses. Counts only: no made-up reply score.
+- **Draft versions:** every saved, generated or rewritten text is kept; restore any one and the fact check runs again.
+- **Keyboard first:** j/k/o/x on People, Ctrl+Enter to save, Ctrl+Shift+Enter to send a test, "?" for the shortcuts, Ctrl+K for the command palette.
+- **Ask a friend:** share the draft on WhatsApp with someone you pick before sending.
 - **Why now:** each founder shows a sourced reason to write today (hiring, a recent round, an open-roles page), and drafts use it. You can filter to only those founders.
 - **Follow-ups:** marking an email Sent sets a follow-up 7 days later. Due ones rise to the top of Track, and "Draft follow-up" writes a short fact-checked nudge (needs a pass; in this demo a pass starts free from Plans).
 - **Call prep sheet:** a printable page per founder with what you share, why now, their background, your one-line pitch, questions built from their facts, and sources (needs a pass, as above).
@@ -103,5 +110,6 @@ bash scripts/dev.sh test   # unit tests
 - The pool is small and hand-checked, and dated to the week it was built.
 - Ranking weights are hand-set; there is no reply data to learn them from yet.
 - Replies are not read from your inbox: Sanjog asks Google only to send, so you set the stage yourself.
-- The Google app stays in Google's Testing mode: only test users you list can connect, until Google verifies it.
+- Google sign-in on the hosted demo asks only for name and email. Connecting Gmail and Calendar (local copy) uses sensitive scopes, so Google shows an "unverified app" warning until the app is verified.
+- The hosted demo has no model, so "Rewrite with model" works only on a local copy.
 - On a laptop CPU the model takes tens of seconds per draft.

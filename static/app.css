@@ -618,8 +618,8 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 /* Audit 2026-12-07d: the letter and the fact check stop growing past the screen on desktop (UI-52). */
 @media (min-width: 1001px) {
   .letter textarea { max-height: 70vh; overflow: auto; }
-  .margin { max-height: 70vh; }
-  .margin-scroll { overflow-y: auto; }
+  /* The list itself scrolls, so nothing spills past the grey box onto the buttons below. */
+  .margin-scroll { max-height: 70vh; overflow-y: auto; }
 }
 .letter .meter-line { margin: var(--s2) 0 0; }
 .page-head #see-people .btn { margin-top: var(--s4); }
