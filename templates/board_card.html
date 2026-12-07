@@ -11,6 +11,7 @@
     {% include "board_timeline.html" %}
   </details>
   {% endif %}
+  {% if r.o.stage == "Replied" || r.o.stage == "Call booked" %}{% include "schedule_form.html" %}{% endif %}
   <form class="bmove" action="/track/{{ r.o.founder_id }}" method="post">
     <input type="hidden" name="note" value="{{ r.o.note }}">
     <input type="hidden" name="follow_up" value="{{ r.o.follow_up }}">

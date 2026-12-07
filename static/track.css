@@ -64,6 +64,22 @@
 .tl-now { font-size: 0.8rem; font-weight: 500; color: var(--text-secondary); }
 .tl-at { grid-column: 2; font-size: 0.8rem; color: var(--text-secondary); }
 
+/* Schedule a call (Replied / Call booked cards). Cards are about 200 px wide in five columns at 1440,
+   so the fields stack in one column at every width; inputs never set their own minimum width. */
+.bcard-sched { margin-top: var(--s2); font-size: 0.85rem; }
+.bcard-sched summary { width: fit-content; padding: 2px 0; color: var(--text-secondary); }
+.bcard-sched[open] summary { color: var(--text-primary); font-weight: 600; }
+.sched { display: grid; gap: var(--s2); margin: var(--s2) 0 0; }
+.sched-f { display: grid; gap: 2px; min-width: 0; font-size: 0.8rem; color: var(--text-secondary); }
+.sched-f input, .sched-f select { width: 100%; min-width: 0; min-height: 34px; margin: 0; padding: 2px var(--s2); font-size: 0.9rem; color: var(--text-primary); }
+.sched-check { display: flex; align-items: center; gap: var(--s2); min-height: 34px; font-size: 0.85rem; }
+.sched-check input { flex: none; }
+.sched-actions { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); }
+.sched-actions .btn { flex: 1 1 auto; }
+.sched-note { margin: 0; font-size: 0.8rem; line-height: 1.45; color: var(--text-secondary); }
+.sched-result:not(:empty) { margin-top: var(--s2); overflow-wrap: anywhere; }
+@media (pointer: coarse) { .sched-f input, .sched-f select { min-height: 44px; } .sched-check { min-height: 44px; } }
+
 @media (forced-colors: active) {
   .bcard, .bcol { border: 1px solid CanvasText; }
   .board.is-dragging .bcol.is-over { outline-color: Highlight; }

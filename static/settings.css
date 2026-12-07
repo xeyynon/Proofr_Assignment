@@ -11,6 +11,9 @@
   .settings > [aria-labelledby="set-account"] { order: 1; }
   .settings > [aria-labelledby="set-plan"] { order: 2; }
   .settings > [aria-labelledby="set-sending"] { order: 3; grid-column: 1 / -1; }
+  /* Connected accounts: full width right after Sending (same order, later in the source). */
+  .settings > [aria-labelledby="set-accounts"] { order: 3; grid-column: 1 / -1; }
+  .settings .acct-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s6); }
   .settings > [aria-labelledby="set-cv"] { order: 4; }
   .settings > [aria-labelledby="set-model"] { order: 5; }
   .settings > [aria-labelledby="set-look"] { order: 6; }
@@ -23,6 +26,14 @@
 .settings h3 { margin: var(--s5) 0 var(--s2); font-size: 1rem; }
 .settings .settings-theme { width: auto; min-width: 10em; margin-top: var(--s2); }
 .settings .danger-zone { margin-top: var(--s4); }
+/* Connected accounts */
+.settings .acct { min-width: 0; }
+.settings .acct > h3 { margin-top: var(--s4); }
+.settings .acct > h3 .secondary { font-weight: 400; }
+.settings .setup-steps, .settings .acct-list { margin: 0 0 var(--s4); padding-left: 1.4em; }
+.settings .setup-steps li, .settings .acct-list li { margin-bottom: var(--s2); }
+.settings .uri { overflow-wrap: anywhere; }
+.settings .acct form { margin: 0; }
 @media (max-width: 560px) {
   .settings .kv { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .settings .kv dd { margin-bottom: var(--s3); }

@@ -1,5 +1,6 @@
 //! Lane C: settings page and command-palette data. Owned by one builder.
 
+use crate::google::{self, GoogleStatus};
 use crate::web::{nav, page, Nav, Shared};
 use askama::Template;
 use axum::extract::State;
@@ -29,6 +30,10 @@ struct SettingsPage {
     cv_uploaded: String,
     model: String,
     invite_code: String,
+    /// Only `configured` and `connected_email`; no client secret or token ever reaches the page.
+    google: GoogleStatus,
+    /// The callback URL to register in Google Cloud (shown only while Google is not configured).
+    redirect_uri: String,
 }
 
 /// The part of an address before "@", so the page never shows a full login.
@@ -39,6 +44,8 @@ fn user_part(addr: &str) -> String {
 async fn settings(State(app): State<Shared>) -> Response {
     // nav() locks the store itself: call it before taking the lock below.
     let nav = nav(&app, "settings").await;
+    // google::status takes its own short store lock, so it also runs before the lock below.
+    let google = google::status(&app);
     let (p, cv, invite_code) = {
         let s = app.store.lock().unwrap();
         (s.profile(), s.cv_file_meta(), s.invite_code())
@@ -61,6 +68,8 @@ async fn settings(State(app): State<Shared>) -> Response {
         cv_uploaded,
         model: app.llm.model.clone(),
         invite_code,
+        google,
+        redirect_uri: google::redirect_uri(),
     })
 }
 
