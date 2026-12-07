@@ -12,12 +12,43 @@
     <p class="working">Score <span class="num">{{ m.score_pct() }}</span> of 100: company fit <span class="num">{{ m.a_pct() }}</span> and the founder's reason to care <span class="num">{{ m.b_pct() }}</span>, combined so that both have to be high.</p>
     <ul class="plain-list">
       {% for (s, c) in shared_rows %}
-      <li>{{ s.lead() }} <b>{{ s.value }}</b>{% if !s.tail().is_empty() %} {{ s.tail() }}{% endif %}{% if c.has_cite() %}<sup class="cite"><a href="#src-{{ c.cite }}">{{ c.cite }}</a></sup>{% endif %}. <span class="secondary">{{ s.n }} of {{ total }} founders share it.</span></li>
+      <li>{{ s.lead() }} <b>{{ s.value }}</b>{% if !s.tail().is_empty() %} {{ s.tail() }}{% endif %}{% if c.has_cite() %}<sup class="cite"><a href="#src-{{ c.cite }}">{{ c.cite }}</a></sup>{% endif %}. <span class="secondary">{{ s.n }} of {{ m.n_pool }} founders share it.</span></li>
       {% endfor %}
       {% for s in m.skills_met %}<li>{{ m.company.name }}'s description mentions <b>{{ s }}</b>, which is on your list.</li>{% endfor %}
       {% for n in m.fit_notes %}<li>{{ n }}</li>{% endfor %}
       {% if m.shared.is_empty() && m.skills_met.is_empty() && m.fit_notes.is_empty() %}<li class="secondary">Nothing in common found yet.</li>{% endif %}
     </ul>
+    <h4 class="score-why-h" id="why-score-h">How the score is worked out</h4>
+    {% if m.shared.is_empty() %}
+    <p class="secondary">Nothing you share with this founder is on record, so common ground (CG) is <span class="num">0.00</span>.</p>
+    {% else %}
+    <div class="score-why">
+      <div class="table-scroll" tabindex="0" role="region" aria-labelledby="cg-cap">
+      <table class="cg-table">
+        <caption id="cg-cap">Common ground (CG): each shared item adds its type weight w times ln(N/n), where N = {{ m.n_pool }} founders in the list and n = how many of them share it. Rarer items count more.</caption>
+        <thead>
+          <tr><th scope="col">Shared item</th><th scope="col">Weight w</th><th scope="col">Founders sharing it</th><th scope="col">ln(N/n)</th><th scope="col">w × ln(N/n)</th></tr>
+        </thead>
+        <tbody>
+          {% for s in m.shared %}<tr><th scope="row">{{ s.value }}<span class="kind">{{ s.kind() }}</span></th><td>{{ s.type_weight_2() }}</td><td>{{ s.n }} of {{ m.n_pool }}</td><td>{{ s.rarity_2(m.n_pool) }}</td><td>{{ s.contribution_2() }}</td></tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr><th scope="row" colspan="4">CG, the sum</th><td>{{ m.cg_2() }}</td></tr>
+        </tfoot>
+      </table>
+      </div>
+      {% if m.cg_rows_rounding_differs() %}<p class="caption-1">Rows are rounded to 2 decimals; CG adds the unrounded values, so the rows can be 0.01 off the sum.</p>{% endif %}
+    </div>
+    {% endif %}
+    <ol class="score-steps" aria-labelledby="why-score-h">
+      <li>Skill fit: {{ m.skills_met.len() }} of your skills {% if m.skills_met.len() == 1 %}appears{% else %}appear{% endif %} in their work, divided by 3 and capped at 1 = <span class="num">{{ m.skill_fit_2() }}</span></li>
+      <li>CG turned into 0 to 1: 1 − e<sup>−CG/2</sup> = 1 − e<sup>−{{ m.half_cg_2() }}</sup> = <span class="num">{{ m.cg_scaled_2() }}</span></li>
+      <li>Founder's reason to care, B = 0.5 × skill fit + 0.5 × that = 0.5 × {{ m.skill_fit_2() }} + 0.5 × {{ m.cg_scaled_2() }} = <span class="num">{{ m.b_2() }}</span></li>
+      <li>Company fit, A = 0.3 × sector + 0.2 × stage + 0.2 × city + 0.3 × interests = <span class="num">{{ m.a_2() }}</span></li>
+      <li>Score = 2AB / (A + B) = 2 × {{ m.a_2() }} × {{ m.b_2() }} / ({{ m.a_2() }} + {{ m.b_2() }}) = <span class="num">{{ m.score_2() }}</span>, shown as {{ m.score_pct() }} of 100</li>
+    </ol>
+    <p class="caption-1">Numbers are rounded to 2 decimals; each step uses the unrounded values.</p>
   </section>
 
   {% if !why_now.is_empty() %}

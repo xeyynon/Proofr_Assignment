@@ -548,3 +548,47 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 .version-label { color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .version-current { font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); padding: 2px var(--s3); }
 @media (pointer: coarse) { .versions summary { min-height: 44px; line-height: 44px; padding: 0; } }
+/* Lane 3 (2026-12-07): "Why this score" table in the profile, and the keyboard cheat sheet (static/keys.js). */
+.score-why-h { margin: var(--s5) 0 0; font-size: 0.95rem; }
+.score-why { margin: var(--s3) 0 0; }
+.score-why .table-scroll { overflow-x: auto; max-width: 100%; }
+.score-why .table-scroll:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.cg-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+.cg-table caption { text-align: left; caption-side: top; padding: 0 0 var(--s2); color: var(--text-secondary); font-size: 0.85rem; }
+.cg-table th, .cg-table td { padding: var(--s1) var(--s2); vertical-align: top; text-align: right; }
+.cg-table th:first-child, .cg-table td:first-child { text-align: left; padding-left: 0; }
+.cg-table th:last-child, .cg-table td:last-child { padding-right: 0; }
+.cg-table thead th { font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); box-shadow: inset 0 -1px 0 var(--border-subtle); }
+.cg-table tbody th { font-weight: 400; }
+.cg-table .kind { display: block; font-size: 0.8rem; color: var(--text-secondary); }
+.cg-table tfoot th, .cg-table tfoot td { font-weight: 700; box-shadow: inset 0 1px 0 var(--border-subtle); }
+.score-steps { margin: var(--s3) 0 0; padding-left: 1.2em; display: grid; gap: var(--s1); font-size: 0.92rem; }
+.score-steps .num { font-weight: 600; }
+.score-parts { display: block; margin-top: var(--s1); font-size: 0.75rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; line-height: 1.3; }
+.score-parts > span { display: block; white-space: nowrap; }
+/* Phones: the score column widens a little so "Company 100" never runs into the name (measured at 390 px). */
+@media (max-width: 760px) { .person { grid-template-columns: auto 4.6rem minmax(0, 1fr); } .score-parts { font-size: 0.72rem; } }
+
+.keys-dialog {
+  width: min(560px, calc(100vw - 2 * var(--s4))); max-height: min(80vh, 640px); overflow-y: auto; overscroll-behavior: contain;
+  margin: 10vh auto auto; padding: var(--s5); border: 1px solid transparent; border-radius: var(--radius-card);
+  color: var(--text-primary); background: var(--surface-card); box-shadow: var(--shadow-menu);
+}
+.keys-dialog::backdrop { background: var(--black-a40); }
+.keys-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); }
+.keys-head h2 { margin: 0; font-size: 1.3rem; }
+.keys-head h2:focus { outline: none; }
+.keys-note { margin: var(--s2) 0 0; }
+.keys-dialog h3 { margin: var(--s5) 0 var(--s2); font-size: 0.95rem; }
+.keys-list { display: grid; gap: var(--s2); margin: 0; }
+.keys-list > div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: var(--s3); align-items: baseline; }
+.keys-list dt { color: var(--text-secondary); }
+.keys-list dd { margin: 0; }
+.pal-kbd { display: inline-flex; gap: var(--s1); flex: 0 0 auto; }
+.pal-opt:has(.pal-kbd) .pal-label { margin-right: auto; }
+@media (max-width: 560px) {
+  .keys-dialog { margin-top: var(--s4); max-height: calc(100dvh - 2 * var(--s4)); padding: var(--s4); }
+  .keys-list > div { grid-template-columns: 1fr; gap: 2px; }
+}
+@media (pointer: coarse) { .keys-head .btn { min-height: 44px; } }
+@media (forced-colors: active) { .keys-dialog { border-color: CanvasText; } }
