@@ -11,6 +11,7 @@ mod web;
 mod board;
 mod onboard;
 mod settings;
+mod google;
 
 use axum::routing::{get, post};
 use axum::{extract::DefaultBodyLimit, response::Redirect, Router};
@@ -73,6 +74,7 @@ async fn main() -> anyhow::Result<()> {
         .merge(board::routes())
         .merge(onboard::routes())
         .merge(settings::routes())
+        .merge(google::routes())
         .nest_service("/static", ServeDir::new(root.join("static")))
         .layer(DefaultBodyLimit::max(6 * 1024 * 1024))
         .with_state(app);

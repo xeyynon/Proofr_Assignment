@@ -19,7 +19,7 @@ fi
 OUT=$("${RUN[@]}" cargo build 2>&1) || { echo "$OUT" | grep -E -A8 "^error" | head -60; echo "build failed, app not restarted"; exit 1; }
 echo "$OUT" | grep -E "Finished" || true
 docker rm -f "$NAME" >/dev/null 2>&1 || true
-ENVF=".dev-$NAME.env"; grep -E '^(SMTP_|DEMO_)' .env > "$ENVF" 2>/dev/null || : > "$ENVF"
+ENVF=".dev-$NAME.env"; grep -E '^(SMTP_|DEMO_|GOOGLE_)' .env > "$ENVF" 2>/dev/null || : > "$ENVF"
 docker run -d --name "$NAME" -p "$PORT:8080" \
   -e OLLAMA_URL=http://host.docker.internal:11434 -e DB_PATH=/tmp/dev.db \
   --env-file "$ENVF" \
