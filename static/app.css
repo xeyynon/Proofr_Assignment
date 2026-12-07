@@ -343,6 +343,19 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
   .drawer { padding: var(--s5) var(--s4) 0; }
   .drawer-actions { margin: var(--s5) calc(-1 * var(--s4)) 0; padding: var(--s3) var(--s4); }
   .draft, .panel { padding: var(--s4); }
+  /* People filters wrap: the search field keeps the full width (the why-now checkbox had squeezed it to ~40 px) */
+  .filters { flex-wrap: wrap; }
+  .filters input[name=q] { flex: 1 1 100%; }
+  /* Track: each row becomes a card with labelled fields, so Stage and Save stay readable (audit F18) */
+  .table-wrap { overflow-x: visible; background: none; border-radius: 0; }
+  .track thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .track, .track tbody, .track tr, .track td { display: block; }
+  .track tr { background: var(--surface-card); border-radius: var(--radius-card); padding: var(--s3) var(--s4); margin-bottom: var(--s3); }
+  .track tr.is-due { background: var(--surface-sunk); }
+  .track tbody tr:nth-child(even) td, .track tr.is-due td { background: none; }
+  .track td { padding: var(--s2) 0; }
+  .track td[data-label]::before { content: attr(data-label); display: block; margin-bottom: var(--s1); font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); }
+  .track td.save-cell .btn { width: 100%; }
 }
 
 /* Touch (UI-73, UI-133) */
