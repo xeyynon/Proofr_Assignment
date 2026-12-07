@@ -243,7 +243,7 @@ async fn callback(State(app): State<Shared>, Query(q): Query<CallbackQuery>) -> 
         };
     }
     if !take_state(&mut states().lock().unwrap(), &q.state, now_secs()) {
-        return (StatusCode::BAD_REQUEST, "This sign-in link is invalid, expired or already used. Start again from Settings.").into_response();
+        return settings_err("This sign-in link is invalid, expired or already used. Start again with Connect Google.");
     }
     if q.code.is_empty() {
         return (StatusCode::BAD_REQUEST, "Google did not return a sign-in code. Start again from Settings.").into_response();

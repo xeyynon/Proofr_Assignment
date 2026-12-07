@@ -167,6 +167,15 @@ pub fn in_private_space() -> bool {
     USER.try_with(|_| ()).is_ok()
 }
 
+/// Sign-in exists only on the hosted demo; a local copy has no accounts.
+async fn hosted_only(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    if public_demo() {
+        next.run(req).await
+    } else {
+        (StatusCode::NOT_FOUND, "Not found: sign-in exists only on the hosted demo.").into_response()
+    }
+}
+
 pub fn routes() -> Router<Shared> {
     Router::new()
         .route("/signin", get(signin))
@@ -175,6 +184,7 @@ pub fn routes() -> Router<Shared> {
         .route("/auth/google/start", get(google_start))
         .route("/auth/google/callback", get(google_callback))
         .route("/auth/logout", post(logout))
+        .route_layer(axum::middleware::from_fn(hosted_only))
 }
 
 #[derive(Template)]
@@ -240,7 +250,9 @@ fn start_session(key: &str, to: &str) -> Response {
     let cookie = format!("{COOKIE}={sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age={SESSION_SECS}{secure}");
     // The sign-in state cookie has done its job; clear it.
     let clear = format!("{STATE_COOKIE}=; Path=/auth/google; HttpOnly; SameSite=Lax; Max-Age=0{secure}");
-    ([(header::SET_COOKIE, cookie), (header::SET_COOKIE, clear)], Redirect::to(to)).into_response()
+    // AppendHeaders, not a plain array: an array *replaces* a repeated header, which dropped the
+    // session cookie (caught by the final check, 2026-12-07).
+    (axum::response::AppendHeaders([(header::SET_COOKIE, cookie), (header::SET_COOKIE, clear)]), Redirect::to(to)).into_response()
 }
 
 /// "Continue with a demo account": a fresh private space preloaded with the synthetic sample.
@@ -298,7 +310,7 @@ async fn google_callback(State(app): State<Shared>, headers: HeaderMap, Query(q)
         return to_signin("Google sign-in was cancelled. You can use the demo account instead.");
     }
     if !fresh || q.code.is_empty() {
-        return (StatusCode::BAD_REQUEST, "This sign-in link is invalid, expired or already used. Start again from /signin.").into_response();
+        return to_signin("That sign-in link is invalid, expired or was started in another browser. Please sign in again.");
     }
     let Some((client_id, secret)) = google_client() else { return to_signin("Google sign-in is not set up on this server.") };
     let redirect = signin_redirect_uri();
@@ -362,6 +374,15 @@ mod tests {
         assert!(USER.scope("d:a".to_string(), async { stores.lock().unwrap().is_sample() }).await);
         assert!(!USER.scope("d:b".to_string(), async { stores.lock().unwrap().is_sample() }).await);
         assert!(!stores.lock().unwrap().is_sample(), "the default database is untouched");
+    }
+
+    #[test]
+    fn a_new_session_sets_the_session_cookie_and_clears_the_state_cookie() {
+        let res = start_session("d:test", "/people");
+        let cookies: Vec<String> = res.headers().get_all(header::SET_COOKIE).iter().map(|v| v.to_str().unwrap().to_string()).collect();
+        assert_eq!(cookies.len(), 2, "{cookies:?}");
+        assert!(cookies.iter().any(|c| c.starts_with("sj_sid=") && c.contains("HttpOnly")), "{cookies:?}");
+        assert!(cookies.iter().any(|c| c.starts_with("sj_oauth=;") && c.contains("Max-Age=0")), "{cookies:?}");
     }
 
     #[test]

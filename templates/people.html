@@ -3,6 +3,7 @@
 {% block main %}
 <div class="page-head">
   <h1>{% if !q.is_empty() || only_now %}{{ matches.len() + rest.len() }} of {{ total }} founders match{% else if n_facts == 0 %}{{ total }} founders, not ranked yet{% else if matches.is_empty() %}No founder shares anything with you yet{% else %}{{ matches.len() }} {% if matches.len() == 1 %}founder shares{% else %}founders share{% endif %} something with you{% endif %}</h1>
+  {% if !msg.is_empty() %}{% if msg_err %}<p class="notice is-error" role="alert"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z M8 6.5v3.2 M8 11.6v.1"/></svg><span>{{ msg }}</span></p>{% else %}<p class="notice" role="status">{{ msg }}</p>{% endif %}{% endif %}
   <p class="lede">Scores weigh how well the company fits you and why the founder would care. Rarer shared things count more.</p>
   {% if n_facts == 0 %}<p class="notice">You have not added your background yet, so every score is 0 and the list is in name order. <a href="/background">Add your background</a> to rank founders.</p>{% endif %}
 </div>

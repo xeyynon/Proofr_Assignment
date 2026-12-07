@@ -48,6 +48,8 @@
         <p>Not connected.</p>
         <p class="caption-1" id="google-scope">You'll sign in with your own Google account. Sanjog asks to send email and add calendar events, nothing else, and never reads your inbox.</p>
         <p><a class="btn" href="/oauth/google/start" aria-describedby="google-scope">Connect Google</a></p>
+        {% else if nav.public_demo %}
+        <p>Gmail and Calendar are off on this hosted demo, so it never sends from or books into anyone's account. Run Sanjog on your computer to connect your own Google account.</p>
         {% else %}
         <p>Not set up on this server. Whoever runs Sanjog registers it once with Google:</p>
         <ol class="setup-steps">

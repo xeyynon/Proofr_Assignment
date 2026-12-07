@@ -654,6 +654,9 @@ pub async fn delete_all(State(app): State<Shared>) -> Response {
 #[template(path = "people.html")]
 struct PeoplePage {
     nav: Nav,
+    /// A message after a redirect here (e.g. a stale founder link), and whether it is an error.
+    msg: String,
+    msg_err: bool,
     matches: Vec<Match>,
     /// Founders with a score of 0, listed separately in name order (audit F7).
     rest: Vec<Match>,
@@ -667,6 +670,10 @@ struct PeoplePage {
 
 #[derive(Deserialize, Default)]
 pub struct PeopleQuery {
+    #[serde(default)]
+    msg: String,
+    #[serde(default)]
+    err: String,
     #[serde(default)]
     q: String,
     #[serde(default)]
@@ -701,7 +708,7 @@ pub async fn people(State(app): State<Shared>, Query(q): Query<PeopleQuery>) -> 
     let stage_of = app.store.lock().unwrap().outreach_all().into_iter().map(|o| (o.founder_id, o.stage)).collect();
     let (matches, mut rest): (Vec<Match>, Vec<Match>) = matches.into_iter().partition(|m| m.score_pct() > 0);
     rest.sort_by(|a, b| a.founder.name.cmp(&b.founder.name));
-    page(PeoplePage { nav, matches, rest, total, n_facts: facts.len(), q: q.q, stage_of, signals_of, only_now })
+    page(PeoplePage { nav, msg: q.msg.chars().take(300).collect(), msg_err: q.err == "1", matches, rest, total, n_facts: facts.len(), q: q.q, stage_of, signals_of, only_now })
 }
 
 // ---------- Screen 3: profile ----------
@@ -758,11 +765,21 @@ struct ProfileView {
     timeline: Vec<crate::board::Step>,
 }
 
-pub async fn profile(State(app): State<Shared>, Path(id): Path<String>) -> Response {
+/// A stale founder link opened as a page (not an htmx swap) goes back to People with an error,
+/// instead of a bare one-line fragment (edge test, 2026-12-07).
+fn no_such_founder(headers: &axum::http::HeaderMap) -> Response {
+    if headers.contains_key("hx-request") {
+        err("No such founder.")
+    } else {
+        Redirect::to("/people?err=1&msg=That+founder+is+not+in+the+list+any+more.").into_response()
+    }
+}
+
+pub async fn profile(State(app): State<Shared>, headers: axum::http::HeaderMap, Path(id): Path<String>) -> Response {
     let (matches, _, _) = ranked(&app);
     let total = matches.len();
     let Some((i, m)) = matches.into_iter().enumerate().find(|(_, m)| m.founder.founder_id == id) else {
-        return err("No such founder.");
+        return no_such_founder(&headers);
     };
     let id_company = m.company.company_id.clone();
     let mut src = Sources::default();
@@ -1347,13 +1364,13 @@ fn first_name_of(full: &str) -> &str {
     full.split_whitespace().next().unwrap_or(full)
 }
 
-pub async fn prep(State(app): State<Shared>, Path(id): Path<String>) -> Response {
+pub async fn prep(State(app): State<Shared>, headers: axum::http::HeaderMap, Path(id): Path<String>) -> Response {
     if !is_pro(&app) {
         return Redirect::to("/plan?need=prep").into_response();
     }
     let nav = nav(&app, "people").await;
     let (matches, p, _) = ranked(&app);
-    let Some(m) = matches.into_iter().find(|m| m.founder.founder_id == id) else { return err("No such founder.") };
+    let Some(m) = matches.into_iter().find(|m| m.founder.founder_id == id) else { return no_such_founder(&headers) };
     let mut src = Sources::default();
     let shared_rows = m.shared.iter().map(|s| (s.clone(), Cited { label: "", value: s.value.clone(), cite: src.cite(&s.source_url) })).collect();
     let why_now = signals(&app.pool, &m.company.company_id)
@@ -1551,6 +1568,14 @@ pub struct TrackForm {
 pub async fn update_track(State(app): State<Shared>, Path(id): Path<String>, Form(f): Form<TrackForm>) -> Response {
     if !STAGES.contains(&f.stage.as_str()) {
         return err("Unknown stage.");
+    }
+    let fu = f.follow_up.trim();
+    let is_date = fu.len() == 10
+        && fu.char_indices().all(|(i, c)| if i == 4 || i == 7 { c == '-' } else { c.is_ascii_digit() })
+        && matches!(fu[5..7].parse::<u32>(), Ok(1..=12))
+        && matches!(fu[8..10].parse::<u32>(), Ok(1..=31));
+    if !fu.is_empty() && !is_date {
+        return err("Use a follow-up date like 2026-12-14, or leave it empty.");
     }
     // update_outreach is an upsert: check the founder exists first, or a typo creates a ghost row.
     if app.pool.founder(&id).is_none() {
