@@ -72,7 +72,39 @@
 <main>
 {% block main %}{% endblock %}
 </main>
-{% block footer %}{% endblock %}
+{% block footer %}<footer class="foot no-print">
+  <div class="foot-inner">
+    <div class="foot-brand">
+      <p class="foot-name">Sanjog</p>
+      <p class="caption-1">Founder outreach for Indian startups.</p>
+    </div>
+    <nav class="foot-col" aria-labelledby="foot-steps">
+      <p class="foot-head" id="foot-steps">Steps</p>
+      <ul role="list">
+        <li><a href="/background">Background</a></li>
+        <li><a href="/people">People</a></li>
+        <li><a href="/review">Review and send</a></li>
+        <li><a href="/track">Track</a></li>
+      </ul>
+    </nav>
+    <nav class="foot-col" aria-labelledby="foot-you">
+      <p class="foot-head" id="foot-you">You</p>
+      <ul role="list">
+        <li><a href="/settings">Settings</a></li>
+        <li><a href="/plan">Plans and passes</a></li>
+        <li><a href="/track.csv" download>Export tracking (CSV)</a></li>
+        <li><a href="/settings#set-data">Delete my data</a></li>
+      </ul>
+    </nav>
+    <nav class="foot-col" aria-labelledby="foot-help">
+      <p class="foot-head" id="foot-help">Help</p>
+      <ul role="list">
+        <li><button class="linklike" type="button" data-palette-open>Command palette <kbd>Ctrl</kbd> <kbd>K</kbd></button></li>
+        <li><a href="https://github.com/xeyynon/Proofr_Assignment" target="_blank" rel="noopener">Source code on GitHub</a></li>
+      </ul>
+    </nav>
+  </div>
+</footer>{% endblock %}
 </div>
 </div>
 </body>

@@ -105,7 +105,14 @@ async fn local_only(req: Request, next: Next) -> Response {
     if !allowed {
         return (StatusCode::FORBIDDEN, "Sanjog only accepts requests from its own pages on this computer.").into_response();
     }
-    next.run(req).await
+    let is_static = req.uri().path().starts_with("/static/");
+    let mut res = next.run(req).await;
+    if is_static {
+        // Revalidate CSS and JS on every load (a cheap 304 via the ETag), so an update is never
+        // hidden behind a stale cached stylesheet.
+        res.headers_mut().insert(header::CACHE_CONTROL, header::HeaderValue::from_static("no-cache"));
+    }
+    res
 }
 
 /// The host part of a Host header, without the port ("[::1]:8080" -> "[::1]").
