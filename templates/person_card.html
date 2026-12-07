@@ -1,5 +1,5 @@
 <li class="person">
-  <input type="checkbox" name="f" value="{{ m.founder.founder_id }}" aria-label="Select {{ m.founder.name }}">
+  <label class="pick"><input type="checkbox" name="f" value="{{ m.founder.founder_id }}" aria-label="Select {{ m.founder.name }}"></label>
   <span class="avatar" aria-hidden="true">{{ m.initials() }}</span>
   <button type="button" class="person-main" hx-get="/people/{{ m.founder.founder_id }}" hx-target="#drawer" hx-swap="innerHTML" aria-haspopup="dialog">
     <span class="name">{{ m.founder.name }}{% if let Some(st) = stage_of.get(m.founder.founder_id.as_str()) %} <span class="stage-word">{{ st }}</span>{% endif %}</span>
