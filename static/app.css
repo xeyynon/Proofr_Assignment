@@ -286,7 +286,10 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 /* Audit fixes 2026-12-07 */
 .alerts { display: none; margin: var(--s4) var(--s5) 0; padding: var(--s3) var(--s4); border-radius: var(--radius); background: var(--surface-card); color: var(--status-warn-ink); font-weight: 600; border: 1px solid var(--status-warn-ink); }
 .alerts.show { display: flex; gap: var(--s2); align-items: flex-start; }
-.sample-banner { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; justify-content: space-between; margin: var(--s4) var(--s5) 0; padding: var(--s3) var(--s4); background: var(--surface-card); border-radius: var(--radius); }
+.sample-banner { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); align-items: center; justify-content: space-between; box-sizing: border-box; width: calc(100% - 2 * var(--s5)); max-width: calc(1160px - 2 * var(--s5)); margin: var(--s5) auto 0; padding: var(--s2) var(--s4); border: 1px solid var(--border-subtle); border-radius: var(--radius); font-size: 0.9rem; color: var(--text-secondary); }
+.sample-banner b { color: var(--text-primary); }
+.sample-banner form { margin: 0; }
+.sample-banner .btn.small { background: none; border: 1px solid var(--field-line); }
 .sample-start { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; margin: 0 0 var(--s4); }
 .danger-zone { margin-top: var(--s6); }
 .danger-zone summary { cursor: pointer; color: var(--status-warn-ink); text-decoration: underline; width: max-content; }
@@ -620,3 +623,4 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 }
 .letter .meter-line { margin: var(--s2) 0 0; }
 .page-head #see-people .btn { margin-top: var(--s4); }
+@media (max-width: 760px) { .sample-banner { width: calc(100% - 2 * var(--s4)); margin-top: var(--s4); } }

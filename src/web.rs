@@ -88,9 +88,9 @@ pub(crate) async fn nav(app: &App, active: &'static str) -> Nav {
         founders: app.pool.founders.len(),
         companies: app.pool.companies.len(),
         collected: app.pool.collected(),
-        pro: pass.is_some(),
-        pass_name: pass.as_ref().map(|(k, _)| pass_label(k).to_string()).unwrap_or_default(),
-        pass_until: pass.map(|(_, u)| u).unwrap_or_default(),
+        pro: pass.is_some() || public_demo(),
+        pass_name: if pass.is_none() && public_demo() { "Demo pass".to_string() } else { pass.as_ref().map(|(k, _)| pass_label(k).to_string()).unwrap_or_default() },
+        pass_until: if pass.is_none() && public_demo() { "the demo server restarts".to_string() } else { pass.map(|(_, u)| u).unwrap_or_default() },
         drafts_used: used,
         drafts_limit: limit,
         drafts_pct: (used * 100 / limit.max(1)).min(100),
@@ -128,7 +128,9 @@ fn draft_limit(app: &App) -> i64 {
 }
 
 pub fn is_pro(app: &App) -> bool {
-    app.store.lock().unwrap().active_pass().is_some()
+    // The hosted demo gives every visitor a free demo pass, so reviewers see the call prep sheet,
+    // follow-ups and model features without a checkout detour (owner's call, 2026-12-07).
+    public_demo() || app.store.lock().unwrap().active_pass().is_some()
 }
 
 /// True when the user's email looks like a college address. The only check in this demo.

@@ -5,6 +5,7 @@
   <h1>Pay only while you are searching</h1>
   <p class="lede">A job search lasts weeks, not years. Start free; when you are ready for a real push, buy a pass for the week or month you need. Passes never renew by themselves.</p>
 </div>
+{% if nav.public_demo %}<p class="notice" role="status">This hosted demo gives every visitor a free demo pass, so the call prep sheet, follow-ups and every paid feature are on. The prices below are what the real app would charge.</p>{% endif %}
 {% if !note.is_empty() %}{% if note_err %}<p class="notice is-error" role="alert"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z M8 6.5v3.2 M8 11.6v.1"/></svg><span>{{ note }}</span></p>{% else %}<p class="notice" role="status">{{ note }}</p>{% endif %}{% endif %}
 {% if !next.is_empty() %}<p><a class="btn" href="{{ next }}">Go back without a pass</a> <span class="caption-1">A pass here starts free (demo) and takes you straight back.</span></p>{% endif %}
 
