@@ -212,6 +212,13 @@
     var next = null;
     if (lastFocus && lastFocus.id) next = document.getElementById(lastFocus.id);
     if (!next && lastFocus && lastFocus.name) next = t.querySelector('[name="' + lastFocus.name + '"]');
+    // Same control by its label, allowing for "Save" -> "Saved" (a swapped Track row lost focus, audit F10).
+    if (!next && lastFocus && lastFocus.text && t.querySelectorAll) {
+      next = Array.prototype.find.call(t.querySelectorAll("button, a"), function (b) {
+        var x = (b.textContent || "").trim();
+        return x && (x.indexOf(lastFocus.text) === 0 || lastFocus.text.indexOf(x) === 0);
+      }) || null;
+    }
     if (!next) next = t.querySelector(".notice[role=status], .verdict, h2, h3");
     if (next) {
       if (!next.matches("a, button, input, select, textarea, [tabindex]")) next.setAttribute("tabindex", "-1");
@@ -376,6 +383,14 @@
     url.searchParams.delete("msg");
     history.replaceState(history.state, "", url);
   });
+
+  // The sticky bulk bar's height feeds scroll-padding, so a focused card is never hidden under it.
+  function syncBarHeight() {
+    var bar = document.querySelector(".bulkbar");
+    if (bar) document.documentElement.style.setProperty("--bulkbar-h", Math.ceil(bar.getBoundingClientRect().height) + "px");
+  }
+  document.addEventListener("DOMContentLoaded", syncBarHeight);
+  window.addEventListener("resize", syncBarHeight);
 
   // Busy state (UI-81): mark the triggering button aria-busy instead of disabling it.
   document.addEventListener("htmx:beforeRequest", function (e) {
