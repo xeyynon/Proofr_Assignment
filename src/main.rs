@@ -81,6 +81,7 @@ pub fn build_router(app: web::Shared, root: PathBuf) -> Router {
         .route("/drafts/{id}/generate", post(web::generate))
         .route("/drafts/{id}/save", post(web::save_draft))
         .route("/drafts/{id}/restore/{vid}", post(web::restore_draft))
+        .route("/drafts/{id}/mix", post(web::mix_rewrite))
         .route("/drafts/{id}/send", post(web::send))
         .route("/drafts/{id}/mark-sent", post(web::mark_sent))
         .route("/drafts/{id}/attach", post(web::set_attach))

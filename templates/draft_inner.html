@@ -10,6 +10,7 @@
   </div>
   {% if !note.is_empty() %}{% if note_err %}<p class="notice is-error" role="alert"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z M8 6.5v3.2 M8 11.6v.1"/></svg><span>{{ note|safe }}</span></p>{% else %}<p class="notice" role="status">{{ note|safe }}</p>{% endif %}{% endif %}
   <div class="notice htmx-indicator busy-letter" id="busy-{{ v.d.founder_id }}" role="status"><p>The local model is rewriting this email. On a laptop CPU this takes up to a minute.</p><div class="sk-letter" aria-hidden="true"><span class="sk-line sk-subject"></span><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line sk-w80"></span><span class="sk-gap"></span><span class="sk-line"></span><span class="sk-line sk-w60"></span></div></div>
+  {% if v.rewrite.is_some() %}{% include "rewrite_diff.html" %}{% endif %}
   <div class="draft-grid">
     <form class="letter" id="letter-{{ v.d.founder_id }}" hx-post="/drafts/{{ v.d.founder_id }}/save" hx-target="#draft-{{ v.d.founder_id }}" hx-swap="outerHTML">
       <label class="field">Subject <input name="subject" value="{{ v.d.subject }}" maxlength="300"></label>

@@ -231,23 +231,150 @@ fn is_web_url(u: &str) -> bool {
 }
 
 fn sentences(body: &str) -> Vec<String> {
-    let mut out = Vec::new();
+    sentence_pieces(body).into_iter().map(|(s, _)| s).collect()
+}
+
+/// The fact check's sentence split, each sentence with the gap that followed it: " " inside a
+/// line, "" when the split fell inside a word ("B.Tech", "3.5", a link), one "\n" per line end
+/// (so blank lines survive). The rewrite comparison uses it, so its rows are the fact-check rows
+/// and a mixed text keeps its paragraphs and its words.
+pub fn sentence_pieces(body: &str) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
     for line in body.lines() {
         let mut cur = String::new();
-        for ch in line.chars() {
+        let mut chars = line.chars().peekable();
+        while let Some(ch) = chars.next() {
             cur.push(ch);
             if matches!(ch, '.' | '?' | '!') {
                 if !cur.trim().is_empty() {
-                    out.push(cur.trim().to_string());
+                    let gap = if chars.peek().is_some_and(|c| !c.is_whitespace()) { "" } else { " " };
+                    out.push((cur.trim().to_string(), gap.into()));
                 }
                 cur.clear();
             }
         }
         if !cur.trim().is_empty() {
-            out.push(cur.trim().to_string());
+            out.push((cur.trim().to_string(), " ".into()));
+        }
+        if let Some(last) = out.last_mut() {
+            if last.1 == " " {
+                last.1 = "\n".into();
+            } else {
+                last.1.push('\n');
+            }
         }
     }
     out
+}
+
+/// One step of a sentence alignment (indexes into the old and new sentence lists). `Change`
+/// pairs an old sentence with the new one that took its place; one side is None when a sentence
+/// was only removed or only added.
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub enum Step {
+    Same(usize, usize),
+    Change(Option<usize>, Option<usize>),
+}
+
+/// Most sentences per side the comparison aligns (the table is old x new cells).
+pub const MAX_ALIGN: usize = 200;
+
+/// Longest-common-subsequence alignment of two sentence lists. Between two unchanged sentences
+/// the removed and added ones are paired in order; the extra ones stand alone.
+pub fn align(old: &[String], new: &[String]) -> Vec<Step> {
+    let (n, m) = (old.len(), new.len());
+    // lcs[i][j]: length of the LCS of old[i..] and new[j..].
+    let mut lcs = vec![vec![0u16; m + 1]; n + 1];
+    for i in (0..n).rev() {
+        for j in (0..m).rev() {
+            lcs[i][j] = if old[i] == new[j] { lcs[i + 1][j + 1] + 1 } else { lcs[i + 1][j].max(lcs[i][j + 1]) };
+        }
+    }
+    let mut steps = Vec::new();
+    let (mut gone, mut added): (Vec<usize>, Vec<usize>) = (Vec::new(), Vec::new());
+    let flush = |steps: &mut Vec<Step>, gone: &mut Vec<usize>, added: &mut Vec<usize>| {
+        for k in 0..gone.len().max(added.len()) {
+            steps.push(Step::Change(gone.get(k).copied(), added.get(k).copied()));
+        }
+        gone.clear();
+        added.clear();
+    };
+    let (mut i, mut j) = (0, 0);
+    while i < n || j < m {
+        if i < n && j < m && old[i] == new[j] {
+            flush(&mut steps, &mut gone, &mut added);
+            steps.push(Step::Same(i, j));
+            i += 1;
+            j += 1;
+        } else if j == m || (i < n && lcs[i + 1][j] >= lcs[i][j + 1]) {
+            gone.push(i);
+            i += 1;
+        } else {
+            added.push(j);
+            j += 1;
+        }
+    }
+    flush(&mut steps, &mut gone, &mut added);
+    steps
+}
+
+/// The sentence pieces of both bodies and their alignment, or None when nothing changed or a side
+/// is too long to align.
+pub fn compare(old_body: &str, new_body: &str) -> Option<(Vec<(String, String)>, Vec<(String, String)>, Vec<Step>)> {
+    let (old, new) = (sentence_pieces(old_body), sentence_pieces(new_body));
+    if old.len() > MAX_ALIGN || new.len() > MAX_ALIGN {
+        return None;
+    }
+    let texts = |p: &[(String, String)]| p.iter().map(|(s, _)| s.clone()).collect::<Vec<_>>();
+    let steps = align(&texts(&old), &texts(&new));
+    if steps.iter().all(|s| matches!(s, Step::Same(..))) {
+        return None;
+    }
+    Some((old, new, steps))
+}
+
+/// Builds the mixed text: unchanged sentences as they are, and for the k-th change the old side
+/// when `use_old(k)`, else the new side. A left-out sentence passes its line break on, so a
+/// paragraph break is not lost with it.
+pub fn mix(old: &[(String, String)], new: &[(String, String)], steps: &[Step], use_old: impl Fn(usize) -> bool) -> String {
+    let mut out: Vec<(String, String)> = Vec::new();
+    // Whether each step takes its old side (unchanged steps: false).
+    let mut k = 0;
+    let picks: Vec<bool> = steps
+        .iter()
+        .map(|st| match st {
+            Step::Same(..) => false,
+            Step::Change(..) => {
+                k += 1;
+                use_old(k - 1)
+            }
+        })
+        .collect();
+    for (t, st) in steps.iter().enumerate() {
+        let (keep, skip) = match *st {
+            // An unchanged sentence followed by a put-back old sentence keeps the old gap between them.
+            Step::Same(i, j) => match steps.get(t + 1) {
+                Some(Step::Change(Some(_), _)) if picks[t + 1] => (Some(&old[i]), None),
+                _ => (Some(&new[j]), None),
+            },
+            Step::Change(o, n) => {
+                let (o, n) = (o.map(|i| &old[i]), n.map(|j| &new[j]));
+                if picks[t] { (o, n) } else { (n, o) }
+            }
+        };
+        match (keep, skip) {
+            (Some(p), _) => out.push(p.clone()),
+            (None, Some((_, gap))) => {
+                if let Some(last) = out.last_mut() {
+                    if gap.matches('\n').count() > last.1.matches('\n').count() {
+                        last.1 = gap.clone();
+                    }
+                }
+            }
+            (None, None) => {}
+        }
+    }
+    out.iter().map(|(s, gap)| format!("{s}{gap}")).collect::<String>().trim_end().to_string()
 }
 
 /// Check each sentence: every specific word (a capitalised word that is not the first word,
@@ -636,6 +763,76 @@ mod tests {
         assert!(h.starts_with("https://wa.me/?text=Can%20you%20read"));
         assert!(h.contains("%0A%0ASubject%3A%20Fellow%20BITS%20alum%0A%0AHi%20Ashutosh%2C%0A%0AA%20%26%20B%3F"), "{h}");
         assert!(!h.contains(' ') && !h.contains('&') && !h.contains('\n'));
+    }
+
+    fn ss(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn align_identical_is_all_same() {
+        let a = ss(&["A.", "B.", "C."]);
+        assert_eq!(align(&a, &a), vec![Step::Same(0, 0), Step::Same(1, 1), Step::Same(2, 2)]);
+        assert!(compare("A. B.\nC.", "A. B.\nC.").is_none());
+    }
+
+    #[test]
+    fn align_insert_delete_and_replace() {
+        let (a, b) = (ss(&["A.", "C."]), ss(&["A.", "B.", "C."]));
+        assert_eq!(align(&a, &b), vec![Step::Same(0, 0), Step::Change(None, Some(1)), Step::Same(1, 2)]);
+        assert_eq!(align(&b, &a), vec![Step::Same(0, 0), Step::Change(Some(1), None), Step::Same(2, 1)]);
+        let (a, b) = (ss(&["A.", "B.", "C."]), ss(&["A.", "X.", "Y.", "C."]));
+        assert_eq!(align(&a, &b), vec![Step::Same(0, 0), Step::Change(Some(1), Some(1)), Step::Change(None, Some(2)), Step::Same(2, 3)]);
+        assert_eq!(align(&[], &ss(&["A."])), vec![Step::Change(None, Some(0))]);
+    }
+
+    #[test]
+    fn align_reorder_keeps_the_longest_run_and_moves_the_rest() {
+        let (a, b) = (ss(&["A.", "B.", "C."]), ss(&["C.", "A.", "B."]));
+        assert_eq!(align(&a, &b), vec![Step::Change(None, Some(0)), Step::Same(0, 1), Step::Same(1, 2), Step::Change(Some(2), None)]);
+    }
+
+    #[test]
+    fn pieces_match_the_fact_check_split_and_keep_line_breaks() {
+        let body = "Hi Asha,\n\nWe both studied at BITS. Are you hiring?\nBest,\nRavi";
+        let p = sentence_pieces(body);
+        assert_eq!(p.iter().map(|x| x.0.clone()).collect::<Vec<_>>(), sentences(body));
+        assert_eq!(p.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), vec!["\n\n", " ", "\n", "\n", "\n"]);
+        let c = check("S", body, &[]);
+        assert_eq!(c.len() - 1, p.len(), "one fact-check row per body sentence, plus the subject");
+    }
+
+    #[test]
+    fn mix_builds_the_chosen_text_and_keeps_paragraphs() {
+        let old = "Hi Asha,\n\nI saw Coupl. I like it.\n\nBest,\nRavi";
+        let new = "Hi Asha,\n\nI read about Coupl. I like it. Can we talk?\n\nBest,\nRavi";
+        let (o, n, steps) = compare(old, new).unwrap();
+        assert_eq!(mix(&o, &n, &steps, |_| false), new);
+        assert_eq!(mix(&o, &n, &steps, |_| true), old);
+        // Change 0 = the replaced sentence, change 1 = the added question.
+        assert_eq!(mix(&o, &n, &steps, |k| k == 0), "Hi Asha,\n\nI saw Coupl. I like it. Can we talk?\n\nBest,\nRavi");
+        assert_eq!(mix(&o, &n, &steps, |k| k == 1), "Hi Asha,\n\nI read about Coupl. I like it.\n\nBest,\nRavi");
+        // A sentence put back sits on its old line, not in the rewrite's new paragraph.
+        let (old, new) = ("Hi,\n\nWe both worked at IBM. I am writing about Coupl.\n\nBest,\nRavi", "Hi,\n\nWe both worked at IBM.\n\nBest,\nRavi");
+        let (o, n, steps) = compare(old, new).unwrap();
+        assert_eq!(mix(&o, &n, &steps, |_| true), old);
+        assert_eq!(mix(&o, &n, &steps, |_| false), new);
+    }
+
+    #[test]
+    fn mix_never_splits_words_the_sentence_split_cut() {
+        // The split cuts "B.Tech", "3.5", "Node.js" and links; putting them back must not add spaces.
+        let old = "Hi,\n\nI am a B.Tech student with 3.5 years in Node.js. See https://x.io/a.\n\nBest,\nRavi";
+        let new = "Hi,\n\nI am a B.Tech student with 3.5 years in Node.js. I like Coupl.\n\nBest,\nRavi";
+        let (o, n, steps) = compare(old, new).unwrap();
+        assert_eq!(mix(&o, &n, &steps, |_| true), old);
+        assert_eq!(mix(&o, &n, &steps, |_| false), new);
+    }
+
+    #[test]
+    fn compare_refuses_bodies_too_long_to_align() {
+        let long = "A. ".repeat(MAX_ALIGN + 1);
+        assert!(compare(&long, "B.").is_none());
     }
 
     #[test]
