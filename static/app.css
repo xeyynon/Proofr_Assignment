@@ -459,3 +459,8 @@ sup.cite a { text-decoration: none; font-variant-numeric: tabular-nums; }
 .menu-logout p { margin: var(--s1) 0 0; }
 @media (pointer: coarse) { .menu-row { min-height: 44px; } }
 
+/* Step icons replace the numbers (owner, 2026-12-07). Same ring: outline normally, filled for the current step. */
+.steps .step-n { width: 28px; height: 28px; }
+.step-icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.steps a[aria-current="page"] .step-icon { stroke-width: 1.8; }
+

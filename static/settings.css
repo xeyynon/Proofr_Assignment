@@ -1,7 +1,23 @@
 /* Lane file: settings. Owned by one builder; tokens only (static/tokens.css). */
 
-/* ---------- Settings page: one column of cards, read like a form ---------- */
+/* ---------- Settings page ----------
+   Phones: one column. Wide screens (owner: "placement of grids is too odd", 2026-12-07): a balanced
+   two-column grid of paired cards with equal heights; Sending spans the full width. */
 .settings { max-width: 760px; }
+@media (min-width: 1000px) {
+  .settings { max-width: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); align-items: stretch; }
+  .settings > * { grid-column: 1 / -1; }
+  .settings > .panel { margin: 0; grid-column: auto; display: flex; flex-direction: column; }
+  .settings > [aria-labelledby="set-account"] { order: 1; }
+  .settings > [aria-labelledby="set-plan"] { order: 2; }
+  .settings > [aria-labelledby="set-sending"] { order: 3; grid-column: 1 / -1; }
+  .settings > [aria-labelledby="set-cv"] { order: 4; }
+  .settings > [aria-labelledby="set-model"] { order: 5; }
+  .settings > [aria-labelledby="set-look"] { order: 6; }
+  .settings > [aria-labelledby="set-data"] { order: 7; }
+  .settings .kv { grid-template-columns: 9em minmax(0, 1fr); }
+  .settings > [aria-labelledby="set-sending"] .kv { grid-template-columns: 11em minmax(0, 1fr); }
+}
 .settings .kv { grid-template-columns: 11em minmax(0, 1fr); }
 .settings .kv dd { overflow-wrap: anywhere; }
 .settings h3 { margin: var(--s5) 0 var(--s2); font-size: 1rem; }
@@ -60,3 +76,5 @@ kbd {
   .palette { border-color: CanvasText; }
   .pal-opt[aria-selected="true"] { outline-color: Highlight; }
 }
+
+@media (min-width: 1000px) { .settings > .panel .btn { align-self: flex-start; } }
