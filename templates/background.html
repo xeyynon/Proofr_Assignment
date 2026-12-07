@@ -64,7 +64,7 @@
   <aside class="panel sticky" aria-labelledby="read-h">
     <h2 id="read-h">What we read</h2>
     <p class="caption-1">Remove anything wrong and add what is missing.</p>
-    <div id="chips" aria-live="polite">{% include "chips.html" %}</div>
+    {% include "chips_live.html" %}
     <form class="add-fact" hx-post="/facts" hx-target="#chips" hx-swap="innerHTML" hx-on::after-request="this.reset()">
       <select name="fact_type" aria-label="Kind of fact">
         <option value="school">Education</option>

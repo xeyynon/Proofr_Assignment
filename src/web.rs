@@ -11,6 +11,7 @@ use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::Form;
 use serde::Deserialize;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 pub struct App {
@@ -18,6 +19,8 @@ pub struct App {
     pub store: Mutex<Store>,
     pub llm: Llm,
     pub mailer: mail::Mailer,
+    /// True while the local model is reading a CV in the background.
+    pub reading: AtomicBool,
 }
 
 pub type Shared = Arc<App>;
@@ -92,6 +95,7 @@ struct BackgroundPage {
     groups: Vec<FactGroup>,
     msg: String,
     n_facts: usize,
+    reading: bool,
 }
 
 #[derive(Template)]
@@ -114,7 +118,8 @@ pub async fn background(State(app): State<Shared>, Query(q): Query<Msg>) -> Resp
         (s.profile(), s.facts())
     };
     let n_facts = facts.len();
-    page(BackgroundPage { nav, p, groups: groups(facts), msg: q.msg, n_facts })
+    let reading = app.reading.load(Ordering::SeqCst);
+    page(BackgroundPage { nav, p, groups: groups(facts), msg: q.msg, n_facts, reading })
 }
 
 pub async fn upload_cv(State(app): State<Shared>, mut mp: Multipart) -> Response {
@@ -155,20 +160,56 @@ pub async fn upload_cv(State(app): State<Shared>, mut mp: Multipart) -> Response
             let _ = s.add_fact(&e.fact_type, &e.value, "cv");
         }
     }
-    let mut msg = format!("Read {} characters. Found {} facts with rules", text.len(), rules.len());
+    let mut msg = format!("Read {} characters and found {} facts with rules.", text.len(), rules.len());
     if app.llm.available().await {
-        let more = extract::with_model(&text, &app.llm).await;
-        let s = app.store.lock().unwrap();
-        let before = s.facts().len();
-        for e in &more {
-            let _ = s.add_fact(&e.fact_type, &e.value, "model");
-        }
-        msg.push_str(&format!(" and {} more with the model", s.facts().len() - before));
+        // A CPU model takes minutes on a CV; read in the background and let the fact list refresh itself.
+        app.reading.store(true, Ordering::SeqCst);
+        let bg = app.clone();
+        tokio::spawn(async move {
+            let more = extract::with_model(&text, &bg.llm).await;
+            {
+                let s = bg.store.lock().unwrap();
+                let existing = s.facts();
+                for e in &more {
+                    if !already_known(&existing, &e.fact_type, &e.value) {
+                        let _ = s.add_fact(&e.fact_type, &e.value, "model");
+                    }
+                }
+            }
+            bg.reading.store(false, Ordering::SeqCst);
+        });
+        msg.push_str(" The local model is reading it too; new facts appear on the right when it finishes.");
     } else {
-        msg.push_str(" (no model running, so rules only)");
+        msg.push_str(" No model is running, so rules only.");
     }
-    msg.push_str(". Check them on the right and remove anything wrong.");
+    msg.push_str(" Remove anything wrong.");
     Redirect::to(&format!("/background?msg={}", mail::urlencode(&msg))).into_response()
+}
+
+/// True when a fact with the same meaning is already stored ("Rust" = "rust", "Indian Institute of
+/// Technology Kanpur" = "IIT Kanpur"), so the model does not add duplicates of rule-found facts.
+fn already_known(existing: &[UserFact], fact_type: &str, value: &str) -> bool {
+    let cat = crate::text::category(fact_type).unwrap_or(fact_type);
+    let key = crate::text::canonical(cat, value);
+    existing.iter().any(|f| {
+        let fc = crate::text::category(&f.fact_type).unwrap_or(&f.fact_type);
+        fc == cat && crate::text::canonical(fc, &f.value) == key
+    })
+}
+
+#[derive(Template)]
+#[template(path = "chips_live.html")]
+struct LiveChips {
+    groups: Vec<FactGroup>,
+    n_facts: usize,
+    reading: bool,
+}
+
+/// Polled while the model reads a CV; stops polling once it is done.
+pub async fn live_chips(State(app): State<Shared>) -> Response {
+    let facts = app.store.lock().unwrap().facts();
+    let n_facts = facts.len();
+    page(LiveChips { groups: groups(facts), n_facts, reading: app.reading.load(Ordering::SeqCst) })
 }
 
 #[derive(Deserialize)]

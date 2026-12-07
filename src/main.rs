@@ -26,6 +26,7 @@ async fn main() -> anyhow::Result<()> {
         store: Mutex::new(store),
         llm: llm::Llm::from_env(),
         mailer: mail::Mailer::from_env(),
+        reading: std::sync::atomic::AtomicBool::new(false),
     });
     println!(
         "pool: {} companies, {} founders, {} facts, {} email candidates; demo mode: {}",
@@ -43,6 +44,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/background/cv", post(web::upload_cv))
         .route("/background/profile", post(web::save_profile))
         .route("/facts", post(web::add_fact))
+        .route("/facts/live", get(web::live_chips))
         .route("/facts/{id}/delete", post(web::delete_fact))
         .route("/data/delete", post(web::delete_all))
         .route("/people", get(web::people))

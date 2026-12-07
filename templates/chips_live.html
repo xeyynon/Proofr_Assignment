@@ -1,0 +1,4 @@
+<div id="chips" aria-live="polite" {% if reading %}hx-get="/facts/live" hx-trigger="every 4s" hx-swap="outerHTML"{% endif %}>
+{% include "chips.html" %}
+{% if reading %}<p class="caption-1" role="status">The local model is still reading your CV. On a laptop CPU this takes one to three minutes; this list updates by itself.</p>{% endif %}
+</div>

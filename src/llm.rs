@@ -16,7 +16,7 @@ impl Llm {
             base: std::env::var("OLLAMA_URL").unwrap_or_else(|_| "http://localhost:11434".into()),
             model: std::env::var("OLLAMA_MODEL").unwrap_or_else(|_| "qwen3.5:4b".into()),
             http: reqwest::Client::builder()
-                .timeout(Duration::from_secs(180))
+                .timeout(Duration::from_secs(420))
                 .build()
                 .expect("http client"),
         }
@@ -47,7 +47,7 @@ impl Llm {
             "stream": false,
             "think": false,
             "format": schema,
-            "options": {"temperature": 0.2, "num_ctx": 8192},
+            "options": {"temperature": 0.2, "num_ctx": 4096},
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user}
