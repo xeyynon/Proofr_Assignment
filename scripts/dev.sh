@@ -20,7 +20,7 @@ OUT=$("${RUN[@]}" cargo build 2>&1) || { echo "$OUT" | grep -E -A8 "^error" | he
 echo "$OUT" | grep -E "Finished" || true
 docker rm -f "$NAME" >/dev/null 2>&1 || true
 ENVF=".dev-$NAME.env"; grep -E '^(SMTP_|DEMO_|GOOGLE_)' .env > "$ENVF" 2>/dev/null || : > "$ENVF"
-docker run -d --name "$NAME" -p "$PORT:8080" \
+docker run -d --name "$NAME" -p "127.0.0.1:$PORT:8080" \
   -e OLLAMA_URL=http://host.docker.internal:11434 -e DB_PATH=/tmp/dev.db \
   --env-file "$ENVF" \
   -v "$ROOT:/app" -v "$TVOL:/app/target" -w /app rust:1-bookworm ./target/debug/founder-outreach >/dev/null

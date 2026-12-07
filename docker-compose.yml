@@ -5,7 +5,7 @@ services:
   app:
     build: .
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"   # this computer only: Sanjog has no login
     environment:
       OLLAMA_URL: http://ollama:11434
     env_file:

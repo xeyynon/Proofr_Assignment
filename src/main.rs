@@ -15,6 +15,10 @@ mod google;
 
 use axum::routing::{get, post};
 use axum::{extract::DefaultBodyLimit, response::Redirect, Router};
+use axum::extract::Request;
+use axum::http::{header, Method, StatusCode};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use tower_http::services::ServeDir;
@@ -77,6 +81,7 @@ async fn main() -> anyhow::Result<()> {
         .merge(google::routes())
         .nest_service("/static", ServeDir::new(root.join("static")))
         .layer(DefaultBodyLimit::max(6 * 1024 * 1024))
+        .layer(middleware::from_fn(local_only))
         .with_state(app);
 
     let addr = std::env::var("BIND").unwrap_or_else(|_| "0.0.0.0:8080".into());
@@ -84,4 +89,66 @@ async fn main() -> anyhow::Result<()> {
     println!("listening on http://{addr}");
     axum::serve(listener, router).await?;
     Ok(())
+}
+
+/// Sanjog has no login: it trusts whoever can reach it, so it only answers this computer.
+/// A Host other than localhost blocks DNS rebinding; a changing request whose Origin is not
+/// this server blocks any web page from posting forms here (send mail, change the profile).
+async fn local_only(req: Request, next: Next) -> Response {
+    // Owned values only: a borrow of the request held across the await would make the future !Send.
+    let allowed = {
+        let h = req.headers();
+        let get = |k: header::HeaderName| h.get(k).and_then(|v| v.to_str().ok()).map(str::to_string);
+        let safe = matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS);
+        request_allowed(safe, get(header::HOST).as_deref(), get(header::ORIGIN).as_deref())
+    };
+    if !allowed {
+        return (StatusCode::FORBIDDEN, "Sanjog only accepts requests from its own pages on this computer.").into_response();
+    }
+    next.run(req).await
+}
+
+/// The host part of a Host header, without the port ("[::1]:8080" -> "[::1]").
+fn host_name(host: &str) -> &str {
+    if host.starts_with('[') {
+        return host.split(']').next().map(|h| &host[..h.len() + 1]).unwrap_or(host);
+    }
+    host.split(':').next().unwrap_or(host)
+}
+
+/// `safe` is true for GET, HEAD and OPTIONS. A missing Host (in-process tests) or a missing
+/// Origin (curl, a top-level navigation) is allowed; browsers send Origin on cross-site POSTs.
+pub fn request_allowed(safe: bool, host: Option<&str>, origin: Option<&str>) -> bool {
+    let Some(host) = host else { return true };
+    if !matches!(host_name(host).to_ascii_lowercase().as_str(), "localhost" | "127.0.0.1" | "[::1]") {
+        return false;
+    }
+    match origin {
+        _ if safe => true,
+        None => true,
+        Some(o) => o.eq_ignore_ascii_case(&format!("http://{host}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::request_allowed;
+
+    #[test]
+    fn local_pages_pass_and_other_sites_are_refused() {
+        // Own pages, any port (parallel lanes run on other ports).
+        assert!(request_allowed(false, Some("localhost:8080"), Some("http://localhost:8080")));
+        assert!(request_allowed(false, Some("127.0.0.1:8091"), Some("http://127.0.0.1:8091")));
+        assert!(request_allowed(false, Some("[::1]:8080"), Some("http://[::1]:8080")));
+        assert!(request_allowed(false, Some("localhost:8080"), None));
+        assert!(request_allowed(true, Some("localhost:8080"), Some("https://accounts.google.com")));
+        assert!(request_allowed(false, None, None));
+        // A web page posting a form here.
+        assert!(!request_allowed(false, Some("localhost:8080"), Some("https://evil.example")));
+        assert!(!request_allowed(false, Some("localhost:8080"), Some("null")));
+        assert!(!request_allowed(false, Some("localhost:8080"), Some("http://localhost:9999")));
+        // DNS rebinding: an attacker's name pointed at 127.0.0.1, even for GET.
+        assert!(!request_allowed(true, Some("evil.example:8080"), None));
+        assert!(!request_allowed(false, Some("localhost.evil.example"), Some("http://localhost.evil.example")));
+    }
 }

@@ -577,9 +577,16 @@ fn drop_item(list: &str, item: &str) -> String {
 }
 
 pub async fn delete_all(State(app): State<Shared>) -> Response {
+    // Revoke and drop the Google tokens too; forget() takes the store lock itself, so it runs first.
+    let revoked = crate::google::forget(&app).await;
     let _ = app.store.lock().unwrap().delete_all();
     let _ = app.store.lock().unwrap().set_sample(false);
-    Redirect::to("/background?msg=All+your+data+was+deleted+from+this+server.").into_response()
+    let mut msg = String::from("All your data was deleted from this server, including any Google connection.");
+    if !revoked {
+        msg.push(' ');
+        msg.push_str(crate::google::REVOKE_UNCONFIRMED);
+    }
+    Redirect::to(&format!("/background?msg={}", mail::urlencode(&msg))).into_response()
 }
 
 // ---------- Screen 2: people ----------
@@ -1064,9 +1071,12 @@ pub async fn send(State(app): State<Shared>, Path(id): Path<String>, Form(f): Fo
     };
     let attached = attachment.as_ref().map(|(name, _, _)| askama_escape(name));
     // A connected Google account sends through Gmail, with the same demo-mode guard as SMTP.
-    let gmail = crate::google::status(&app).connected();
+    let google = crate::google::status(&app);
+    let gmail = google.connected();
     let result = if gmail {
-        let to = app.mailer.resolve(&v.to, &profile_email);
+        // Demo mode through Gmail sends only to the connected account itself, never to the
+        // profile email: that is free text a cross-site form could have changed (security review).
+        let to = if app.mailer.demo_mode { google.connected_email.clone() } else { v.to.clone() };
         let subject = if app.mailer.demo_mode { format!("[TEST, would go to {}] {}", v.founder_name, d.subject) } else { d.subject.clone() };
         if to.is_empty() {
             Err(anyhow::anyhow!("No address to send the test to. Add your email on the Background screen."))

@@ -185,7 +185,7 @@ fn take_state(map: &mut HashMap<String, u64>, state: &str, now: u64) -> bool {
 
 pub fn auth_url(client_id: &str, redirect: &str, state: &str) -> String {
     format!(
-        "{AUTH_URL}?client_id={}&redirect_uri={}&response_type=code&scope={}&access_type=offline&prompt=consent&include_granted_scopes=true&state={}",
+        "{AUTH_URL}?client_id={}&redirect_uri={}&response_type=code&scope={}&access_type=offline&prompt=consent&state={}",
         urlencode(client_id),
         urlencode(redirect),
         urlencode(SCOPES),
@@ -239,13 +239,36 @@ async fn callback(State(app): State<Shared>, Query(q): Query<CallbackQuery>) -> 
         return settings_msg("Google is not set up on this server.");
     };
     match connect(&app, &q.code, &client_id, &secret).await {
-        Ok(email) => settings_msg(&format!("Connected as {email}")),
+        Ok((email, granted)) => {
+            let missing = missing_scopes(&granted);
+            if missing.is_empty() {
+                settings_msg(&format!("Connected as {email}"))
+            } else {
+                settings_msg(&format!(
+                    "Connected as {email}, but Google did not allow {}. Disconnect, then connect again and tick every box.",
+                    missing.join(" or ")
+                ))
+            }
+        }
         Err(e) => settings_msg(&format!("Could not connect Google: {e}")),
     }
 }
 
-/// Exchange the code, read the email, store the account. Returns the email.
-async fn connect(app: &App, code: &str, client_id: &str, secret: &str) -> anyhow::Result<String> {
+/// What the user can untick on Google's consent screen, in plain words, if it was not granted.
+pub fn missing_scopes(granted: &str) -> Vec<&'static str> {
+    let has = |s: &str| granted.split_whitespace().any(|g| g == s);
+    let mut out = Vec::new();
+    if !has("https://www.googleapis.com/auth/gmail.send") {
+        out.push("sending email");
+    }
+    if !has("https://www.googleapis.com/auth/calendar.events") {
+        out.push("calendar events");
+    }
+    out
+}
+
+/// Exchange the code, read the email, store the account. Returns the email and the granted scopes.
+async fn connect(app: &App, code: &str, client_id: &str, secret: &str) -> anyhow::Result<(String, String)> {
     let redirect = redirect_uri();
     let tok = post_form(
         TOKEN_URL,
@@ -281,19 +304,36 @@ async fn connect(app: &App, code: &str, client_id: &str, secret: &str) -> anyhow
         expires_at,
         scope: tok["scope"].as_str().unwrap_or("").to_string(),
     };
+    let granted = acct.scope.clone();
     app.store.lock().unwrap().save_google(&acct)?;
-    Ok(email)
+    Ok((email, granted))
 }
 
-async fn disconnect(State(app): State<Shared>) -> Response {
+/// Revoke the stored grant at Google, then delete the tokens here whatever Google answered.
+/// Returns false only when an account was stored and Google did not confirm the revoke.
+/// Takes the store lock itself, so call it without holding the lock.
+pub async fn forget(app: &App) -> bool {
     let acct = app.store.lock().unwrap().google_account();
+    let mut revoked = true;
     if let Some(a) = acct {
-        // Revoking the refresh token also ends its access tokens. Best effort; the token goes in the body.
+        // Revoking the refresh token also ends its access tokens. The token goes in the body, never the URL.
         let token = if a.refresh_token.is_empty() { a.access_token } else { a.refresh_token };
-        let _ = post_form(REVOKE_URL, form_body(&[("token", &token)])).await;
+        revoked = post_form(REVOKE_URL, form_body(&[("token", &token)])).await.is_ok();
     }
     let _ = app.store.lock().unwrap().delete_google();
-    settings_msg("Google disconnected. Sanjog no longer holds any Google tokens.")
+    revoked
+}
+
+/// Said when the local tokens are gone but Google did not confirm the revoke.
+pub const REVOKE_UNCONFIRMED: &str =
+    "Google did not confirm the revoke, so also remove Sanjog at myaccount.google.com/permissions.";
+
+async fn disconnect(State(app): State<Shared>) -> Response {
+    if forget(&app).await {
+        settings_msg("Google disconnected. Sanjog no longer holds any Google tokens.")
+    } else {
+        settings_msg(&format!("Google disconnected here and its tokens were deleted. {REVOKE_UNCONFIRMED}"))
+    }
 }
 
 /// A usable access token, refreshed when it expires within 60 seconds.
@@ -685,6 +725,13 @@ mod tests {
     }
 
     #[test]
+    fn unticked_scopes_are_named() {
+        assert!(missing_scopes(SCOPES).is_empty());
+        assert_eq!(missing_scopes("openid email https://www.googleapis.com/auth/calendar.events"), vec!["sending email"]);
+        assert_eq!(missing_scopes(""), vec!["sending email", "calendar events"]);
+    }
+
+    #[test]
     fn google_errors_keep_only_the_short_code() {
         let v = json!({"error": "invalid_grant", "error_description": "Bad token ya29.secret-token-value"});
         assert_eq!(google_error(&v), " (invalid_grant)");
@@ -715,7 +762,8 @@ mod tests {
         assert!(u.contains("redirect_uri=http%3A%2F%2Flocalhost%3A8080%2Foauth%2Fgoogle%2Fcallback"), "{u}");
         assert!(u.contains("scope=openid%20email%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fgmail.send%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcalendar.events"), "{u}");
         assert!(u.contains("state=abc123"));
-        for p in ["response_type=code", "access_type=offline", "prompt=consent", "include_granted_scopes=true"] {
+        assert!(!u.contains("include_granted_scopes"), "{u}");
+        for p in ["response_type=code", "access_type=offline", "prompt=consent"] {
             assert!(u.contains(p), "{p} missing in {u}");
         }
         assert!(!u.contains("secret"));

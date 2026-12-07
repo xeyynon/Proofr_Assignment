@@ -3,7 +3,7 @@
 use crate::google::{self, GoogleStatus};
 use crate::web::{nav, page, Nav, Shared};
 use askama::Template;
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
@@ -34,6 +34,8 @@ struct SettingsPage {
     google: GoogleStatus,
     /// The callback URL to register in Google Cloud (shown only while Google is not configured).
     redirect_uri: String,
+    /// Result of the last Google connect or disconnect, shown once at the top.
+    msg: String,
 }
 
 /// The part of an address before "@", so the page never shows a full login.
@@ -41,7 +43,7 @@ fn user_part(addr: &str) -> String {
     addr.trim().split('@').next().unwrap_or("").to_string()
 }
 
-async fn settings(State(app): State<Shared>) -> Response {
+async fn settings(State(app): State<Shared>, Query(q): Query<std::collections::HashMap<String, String>>) -> Response {
     // nav() locks the store itself: call it before taking the lock below.
     let nav = nav(&app, "settings").await;
     // google::status takes its own short store lock, so it also runs before the lock below.
@@ -51,7 +53,14 @@ async fn settings(State(app): State<Shared>) -> Response {
         (s.profile(), s.cv_file_meta(), s.invite_code())
     };
     let m = &app.mailer;
-    let test_to = if m.demo_mode { m.resolve("", &p.email) } else { String::new() };
+    // With Google connected, demo sends go to the connected Gmail address (see web::send).
+    let test_to = if !m.demo_mode {
+        String::new()
+    } else if google.connected() {
+        google.connected_email.clone()
+    } else {
+        m.resolve("", &p.email)
+    };
     let smtp_ready = m.smtp_ready();
     let smtp_user_part = if smtp_ready { user_part(&std::env::var("SMTP_USER").unwrap_or_default()) } else { String::new() };
     let (cv_name, cv_kb, cv_uploaded) = cv.map(|c| (c.filename, (c.size + 1023) / 1024, c.uploaded_at)).unwrap_or_default();
@@ -70,6 +79,7 @@ async fn settings(State(app): State<Shared>) -> Response {
         invite_code,
         google,
         redirect_uri: google::redirect_uri(),
+        msg: q.get("msg").map(|m| m.trim().chars().take(300).collect()).unwrap_or_default(),
     })
 }
 

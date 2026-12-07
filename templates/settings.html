@@ -5,6 +5,7 @@
   <h1>Settings</h1>
   <p class="lede">What this copy of Sanjog knows about you, how it sends, and the few things you can change here.</p>
 </div>
+{% if !msg.is_empty() %}<p class="notice" role="status">{{ msg }}</p>{% endif %}
 
 <div class="settings">
   <section class="panel" aria-labelledby="set-account">
