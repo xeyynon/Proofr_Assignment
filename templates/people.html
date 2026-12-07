@@ -2,7 +2,7 @@
 {% block title %}People | Sanjog{% endblock %}
 {% block main %}
 <div class="page-head">
-  <h1>{% if !q.is_empty() || only_now %}{{ matches.len() + rest.len() }} of {{ total }} founders match{% else if n_facts == 0 %}{{ total }} founders, not ranked yet{% else if matches.is_empty() %}No founder shares anything with you yet{% else %}{{ matches.len() }} founder{% if matches.len() != 1 %}s{% endif %} share something with you{% endif %}</h1>
+  <h1>{% if !q.is_empty() || only_now %}{{ matches.len() + rest.len() }} of {{ total }} founders match{% else if n_facts == 0 %}{{ total }} founders, not ranked yet{% else if matches.is_empty() %}No founder shares anything with you yet{% else %}{{ matches.len() }} {% if matches.len() == 1 %}founder shares{% else %}founders share{% endif %} something with you{% endif %}</h1>
   <p class="lede">Each score combines how well the company fits what you want with how much the founder has reason to care about you. Rare things you share count for more than common ones.</p>
   {% if n_facts == 0 %}<p class="notice">You have not added your background yet, so every score is 0 and the list is in name order. <a href="/background">Add your background</a> to rank founders.</p>{% endif %}
 </div>
