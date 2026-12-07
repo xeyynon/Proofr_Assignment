@@ -2,12 +2,14 @@
 // 1. Coach marks: on the first visit to each step, a small card points at the key control.
 //    Shown once per step (localStorage "fo:tour:v1"), "Skip tour" ends it, Esc closes it.
 //    A step whose control is not on the page (e.g. Review with no drafts) waits for a later visit.
-// 2. Welcome parallax: 2-3 hero layers move by transform only while scrolling; off under reduced motion.
+//    Step 5 (Settings, Connect Google) is optional: it only exists when Google is configured, and never blocks.
+// 2. Replay: any element with [data-tour-start] resets the tour and starts it again from step 1 on /background.
+//    State stays {done:[], skip:false}; "replay": true is added so step 1 shows even when facts already exist.
 (function () {
   "use strict";
 
   var KEY = "fo:tour:v1";
-  var TOTAL = 4;
+  var TOTAL = 5;
   var STEPS = [
     // doneIf: the step is already behind the user (facts exist), so count it as seen.
     // waitIf: the tip would not be true on this page yet (People unranked), so wait for a later visit.
@@ -16,10 +18,13 @@
     { path: "/people", n: 2, sel: ".people .person", waitIf: ".page-head .notice", title: "Founders ranked for you",
       text: "Open a founder to see what you share and where each fact comes from. Tick the ones you want, then draft their emails." },
     { path: "/review", n: 3, sel: ".draft .margin", title: "Check every sentence",
-      text: "The fact check lists each sentence with the stored fact behind it. Anything no fact supports is flagged before you send." },
+      text: "Each sentence shows the stored fact behind it; any it cannot back is flagged. A clean draft shows how many claims rest on a fact. A Before you send list appears for things like an unfilled [your name] or a repeat send." },
     // anchor: place the card by this line instead of the target, so it covers none of the cards' controls.
     { path: "/track", n: 4, sel: "#board .bcard select, .track tbody select", anchor: ".board-hint", title: "Keep track of replies",
-      text: "Move a card to another column, or pick its stage in Move to. Replies are not read from your inbox." }
+      text: "Move a card to another column, or pick its stage in Move to. Marking Sent sets a follow-up 7 days later. Replies are not read from your inbox." },
+    // Optional: only present when the server has Google settings (the disabled button has no href).
+    { path: "/settings", n: 5, sel: 'a.btn[href="/oauth/google/start"]', title: "Optional: your own Gmail",
+      text: "Connect Google to send test emails through your Gmail and book calls as Calendar events with a Meet link. Without it, SMTP or your mail app still work." }
   ];
 
   function load() {
@@ -39,11 +44,12 @@
     step = null;
     for (var i = 0; i < STEPS.length; i++) if (STEPS[i].path === location.pathname) step = STEPS[i];
     if (!step || st.done.indexOf(step.n) !== -1) return;
-    if (step.doneIf && document.querySelector(step.doneIf)) { st.done.push(step.n); save(st); return; }
+    if (step.doneIf && !st.replay && document.querySelector(step.doneIf)) { st.done.push(step.n); save(st); return; }
     if (step.waitIf && document.querySelector(step.waitIf)) return;
     target = document.querySelector(step.sel);
     if (!target) return;   // nothing to point at yet: do not mark it seen
     show();
+    return true;
   }
 
   function show() {
@@ -77,6 +83,7 @@
     var st = load();
     if (st.done.indexOf(step.n) === -1) st.done.push(step.n);
     if (skip) st.skip = true;
+    if (skip || st.done.length >= TOTAL - 1) delete st.replay;   // step 5 is optional
     save(st);
     var hadFocus = card.contains(document.activeElement);
     card.remove();
@@ -146,30 +153,41 @@
   window.addEventListener("resize", function () { clearTimeout(t); t = setTimeout(place, 100); });
   document.addEventListener("htmx:afterSettle", place);
 
-  // ---------- Welcome parallax ----------
-  function parallax() {
-    var hero = document.querySelector(".wl-hero");
-    var layers = document.querySelectorAll(".wl-layer[data-depth]");
-    if (!hero || !layers.length || !window.matchMedia) return;
-    var mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    var queued = false;
-    function apply() {
-      queued = false;
-      var y = mq.matches ? 0 : Math.min(window.scrollY, hero.offsetHeight);
-      for (var i = 0; i < layers.length; i++) {
-        layers[i].style.transform = y ? "translate3d(0," + (y * parseFloat(layers[i].dataset.depth)).toFixed(1) + "px,0)" : "";
-      }
+  // ---------- Replay ("Take the tour") ----------
+  // Contract: a click on any element with [data-tour-start] resets fo:tour:v1 to
+  // {done:[], skip:false, replay:true} and goes to /background, or starts step 1 at once when already there.
+  function dropCard() {   // remove an open card without marking its step seen (close() would)
+    if (!card) return;
+    card.remove();
+    card = null;
+    if (target) {
+      target.removeEventListener("click", onTargetUse, true);
+      var d = (target.getAttribute("aria-describedby") || "").split(" ").filter(function (x) { return x && x !== "coach-text"; }).join(" ");
+      if (d) target.setAttribute("aria-describedby", d); else target.removeAttribute("aria-describedby");
     }
-    window.addEventListener("scroll", function () {
-      if (mq.matches || queued) return;
-      queued = true;
-      requestAnimationFrame(apply);
-    }, { passive: true });
-    if (mq.addEventListener) mq.addEventListener("change", apply);
   }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-tour-start]");
+    if (!b) return;
+    e.preventDefault();
+    var menu = document.getElementById("app-menu");
+    if (menu && !menu.hidden && menu.contains(b)) {
+      menu.hidden = true;
+      var mb = document.getElementById("menu-btn");
+      if (mb) mb.setAttribute("aria-expanded", "false");
+    }
+    dropCard();
+    save({ done: [], skip: false, replay: true });
+    if (location.pathname !== "/background") { location.assign("/background"); return; }
+    if (startTour() && target && card) {
+      target.scrollIntoView({ block: "center", behavior: reduced() ? "auto" : "smooth" });
+      place();
+      var ok = card.querySelector('[data-coach="ok"]');
+      if (ok) ok.focus({ preventScroll: true });
+    }
+  });
 
   startTour();
-  parallax();
   // exposed for checks in the browser console / automated screenshots
   window.foTour = { reset: function () { try { localStorage.removeItem(KEY); } catch (e) {} }, place: place, reduced: reduced };
 })();

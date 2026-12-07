@@ -1,6 +1,6 @@
 /* Lane file: onboarding. Owned by one builder; tokens only (static/tokens.css).
    Welcome page (/ for first-time users), coach marks, skeletons for real model waits.
-   Motion: one drawing on load (welcome only) and a small transform-only parallax; nothing loops;
+   Motion: one short entrance on the welcome page and the coach card's fade-in; nothing loops;
    every animation lives inside prefers-reduced-motion: no-preference (UI-131). */
 
 /* ---------- Welcome page (standalone document, body.wl) ---------- */
@@ -12,36 +12,48 @@
 .wl-sub { display: block; }
 .wl-main { padding-top: var(--s6); padding-bottom: var(--s7); }
 
-/* Hero: one wide white card; the entry block on the left, the drawing on the right (UI-26: wider, not taller). */
+/* Hero: one wide white card; the promise on the left, an example of the fact check on the right (UI-26: wider, not taller). */
 .wl-hero {
-  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--s6); align-items: center;
+  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--s7); align-items: center;
   background: var(--surface-card); border-radius: var(--radius-card); padding: var(--s7); overflow: clip;
 }
-.wl-hero h1 { font-size: clamp(2rem, 1.2rem + 2.6vw, 3rem); line-height: 1.05; margin-bottom: var(--s4); max-width: 18ch; }
-.wl-lede { font-size: 1.1rem; color: var(--text-secondary); max-width: 50ch; margin: 0; }
+.wl-hero h1 { font-size: clamp(2rem, 1.2rem + 2.6vw, 3.1rem); line-height: 1.04; letter-spacing: -0.02em; margin: 0 0 var(--s4); max-width: 18ch; text-wrap: balance; }
+.wl-lede { font-size: 1.125rem; line-height: 1.5; color: var(--text-secondary); max-width: 48ch; margin: 0; }
 .wl-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin: var(--s5) 0 var(--s3); }
 .wl-actions form { margin: 0; }
 .wl-actions .btn { min-height: 48px; }
 .wl-local { margin: 0; }
+.wl-tour { min-height: 44px; color: var(--text-primary); }
 .wl-nowrap { white-space: nowrap; }
 
-.wl-art { margin: 0; }
-.wl-art svg { display: block; width: 100%; height: auto; max-width: 440px; margin: 0 auto; overflow: visible; }
-.wl-art figcaption { text-align: center; margin-top: var(--s2); }
-.wl-path { fill: none; stroke: var(--text-primary); stroke-width: 3; stroke-linecap: round; }
-.wl-label { fill: var(--text-secondary); font: 600 15px/1 var(--font-ui); }
-.wl-dot { fill: var(--action-primary); }
+/* Proof points: real numbers from the pool and the plan, in one plain sentence (no stat row, no cards). */
+.wl-proof { margin: var(--s6) 0 0; padding-top: var(--s5); border-top: 1px solid var(--border-subtle); color: var(--text-secondary); max-width: 48ch; }
+.wl-proof strong { color: var(--text-primary); font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+
+/* The example: the app's own fact check markup (.verdict, .claims from app.css) in a sunk panel, labelled. */
+.wl-example { margin: 0; min-width: 0; }
+.wl-ex-card { background: var(--surface-page); border: 1px solid var(--border-subtle); border-radius: var(--radius); padding: var(--s5); }
+.wl-ex-h { font-size: 1.05rem; margin: 0 0 var(--s2); }
+.wl-ex-card .claims { gap: var(--s4); }
+.wl-ex-card .claim { font-size: 0.95rem; }
+.wl-example figcaption { margin-top: var(--s3); max-width: 46ch; }
 
 /* How it works: the app's own numbered rings (the step rail), not three cards. */
 .wl-how { margin-top: var(--s7); max-width: 72ch; }
-.wl-steps { list-style: none; margin: 0; padding: 0; counter-reset: wl-step; display: grid; gap: var(--s4); }
-.wl-steps li { counter-increment: wl-step; display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: var(--s3); }
+.wl-how h2, .wl-more h2 { font-size: 1.35rem; margin: 0 0 var(--s4); }
+.wl-steps { list-style: none; margin: 0; padding: 0; counter-reset: wl-step; display: grid; gap: var(--s5); }
+.wl-steps li { counter-increment: wl-step; display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: var(--s4); }
 .wl-steps li::before {
   content: counter(wl-step); grid-row: span 2; display: grid; place-items: center; width: 30px; height: 30px;
   border: 1.5px solid var(--text-secondary); border-radius: 50%; font-weight: 700; font-size: 0.9rem; font-variant-numeric: tabular-nums;
 }
-.wl-step-name { font-weight: 700; color: var(--text-primary); }
+.wl-step-name { font-weight: 700; color: var(--text-primary); justify-self: start; }
 .wl-steps span { color: var(--text-secondary); }
+
+/* Optional extras, pricing, shortcut: short plain paragraphs in the same reading column as the steps. */
+.wl-more { margin-top: var(--s7); max-width: 72ch; display: grid; gap: var(--s5); }
+.wl-more h2 { font-size: 1.05rem; margin-bottom: var(--s2); }
+.wl-more p { margin: 0; color: var(--text-secondary); }
 
 /* Fat footer (kindofui#fatfooter shape): brand, grouped links, honest data lines. */
 .wl-foot { background: var(--surface-card); padding: var(--s7) 0 var(--s6); }
@@ -52,9 +64,7 @@
 .wl-foot a { color: var(--text-primary); }
 
 @media (max-width: 900px) {
-  .wl-hero { grid-template-columns: 1fr; padding: var(--s6) var(--s5); gap: var(--s5); }
-  .wl-art { order: -1; }
-  .wl-art svg { max-width: 300px; }
+  .wl-hero { grid-template-columns: 1fr; padding: var(--s6) var(--s5); gap: var(--s6); }
   .wl-foot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wl-foot-brand { grid-column: 1 / -1; }
 }
@@ -62,17 +72,17 @@
   .wl-top, .wl-main, .wl-foot-grid { padding-left: var(--s4); padding-right: var(--s4); }
   .wl-hero { padding: var(--s5) var(--s4); }
   .wl-actions .btn, .wl-actions form { width: 100%; }
+  .wl-ex-card { padding: var(--s4); }
   .wl-foot-grid { grid-template-columns: 1fr; gap: var(--s5); }
 }
+@media (pointer: coarse) { .wl-foot a, .wl-step-name { display: inline-flex; align-items: center; min-height: 44px; } }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* Two paths draw once and meet; then the marigold dot lands where they meet. Rare screen, may delight (UI-67). */
-  .wl-path { stroke-dasharray: 1; animation: wl-draw 900ms var(--ease-out) 150ms backwards; }
-  .wl-path-b { animation-delay: 280ms; }
-  .wl-dot { transform-box: fill-box; transform-origin: center; animation: wl-land 240ms var(--ease-out) 1100ms backwards; }
+  /* One entrance on a rare screen: the promise, then the example, fade up 6px within 200ms. Nothing loops. */
+  .wl-entry { animation: wl-in var(--dur-standard) var(--ease-out) backwards; }
+  .wl-example { animation: wl-in var(--dur-standard) var(--ease-out) 90ms backwards; }
 }
-@keyframes wl-draw { from { stroke-dashoffset: 1; } }
-@keyframes wl-land { from { opacity: 0; transform: scale(0.6); } }
+@keyframes wl-in { from { opacity: 0; transform: translateY(6px); } }
 
 /* ---------- Coach marks (injected by onboarding.js) ---------- */
 .coach {
@@ -126,6 +136,10 @@
 @media (forced-colors: active) {
   .sk-chip, .sk-line { border: 1px solid GrayText; }
   .coach { border: 1px solid CanvasText; }
-  .wl-hero, .wl-foot { border: 1px solid CanvasText; }
-  .wl-dot { fill: CanvasText; }
+  .wl-hero, .wl-foot, .wl-ex-card { border: 1px solid CanvasText; }
 }
+
+/* Welcome footer: logo beside the name, and a button that reads like the footer links. */
+.wl-foot-name { display: flex; align-items: center; gap: var(--s2); }
+.wl-foot-name .logo { width: 28px; height: 28px; }
+.wl-linklike { background: none; border: 0; padding: 0; font: inherit; color: var(--text-primary); text-decoration: underline; cursor: pointer; text-align: left; }
