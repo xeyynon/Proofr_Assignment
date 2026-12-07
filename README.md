@@ -10,6 +10,8 @@ A cold-email tool for reaching founders of Indian startups, built for the Proofr
 
 You add your CV and answer three questions. The tool ranks founders by what you have in common and how well their company fits you. It then drafts a short email that may only state facts it has a source for, and a checker flags any sentence it cannot back. You edit, send a test to yourself, and track what happens next. **It never emails a founder**: in demo mode the server rewrites every recipient to your own address.
 
+![Sanjog in 17 seconds: founders ranked, the score explained, a sourced draft, an invented sentence flagged by the fact check, and the tracking board](docs/demo.gif)
+
 | Ranked founders, with a profile open | Review: the email and its fact check |
 |---|---|
 | ![Ranked founders with a profile open](docs/screenshots/people.png) | ![Review screen with fact check](docs/screenshots/review.png) |
